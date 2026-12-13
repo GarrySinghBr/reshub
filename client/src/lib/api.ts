@@ -120,10 +120,16 @@ export const api = {
   assets: {
     list: (projectId: string) =>
       request<Asset[]>(`/api/assets?projectId=${encodeURIComponent(projectId)}`),
-    upload: async (projectId: string, file: File, tags: string[] = []): Promise<Asset> => {
+    upload: async (
+      projectId: string,
+      file: File,
+      tags: string[] = [],
+      documentId?: string | null
+    ): Promise<Asset> => {
       const form = new FormData();
       form.append('projectId', projectId);
       form.append('tags', JSON.stringify(tags));
+      if (documentId) form.append('documentId', documentId);
       form.append('file', file);
       const res = await fetch('/api/assets/upload', { method: 'POST', body: form });
       if (!res.ok) {
@@ -132,12 +138,18 @@ export const api = {
       }
       return res.json() as Promise<Asset>;
     },
-    importFromUrl: (projectId: string, pdfUrl: string, name: string, tags: string[] = []) =>
+    importFromUrl: (
+      projectId: string,
+      pdfUrl: string,
+      name: string,
+      tags: string[] = [],
+      documentId?: string | null
+    ) =>
       request<Asset>('/api/assets/import-url', {
         method: 'POST',
-        body: JSON.stringify({ projectId, pdfUrl, name, tags }),
+        body: JSON.stringify({ projectId, documentId: documentId ?? null, pdfUrl, name, tags }),
       }),
-    update: (id: string, data: Partial<Pick<Asset, 'name' | 'tags'>>) =>
+    update: (id: string, data: Partial<Pick<Asset, 'name' | 'tags' | 'documentId'>>) =>
       request<Asset>(`/api/assets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id: string) => request<void>(`/api/assets/${id}`, { method: 'DELETE' }),
   },

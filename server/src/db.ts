@@ -151,6 +151,7 @@ export function initSchemaOn(database: Database.Database): void {
     CREATE TABLE IF NOT EXISTS assets (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
+      document_id TEXT,
       name TEXT NOT NULL,
       original_name TEXT NOT NULL,
       filename TEXT NOT NULL,
@@ -194,10 +195,14 @@ export function initSchemaOn(database: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_snapshots_doc ON snapshots(document_id);
   `);
 
-  // Safe migration if opening an older DB missing file_path column
+  // Safe migration if opening an older DB missing file_path or assets.document_id column
   const cols = database.prepare('PRAGMA table_info(documents)').all() as { name: string }[];
   if (!cols.some((c) => c.name === 'file_path')) {
     database.exec("ALTER TABLE documents ADD COLUMN file_path TEXT NOT NULL DEFAULT ''");
+  }
+  const assetCols = database.prepare('PRAGMA table_info(assets)').all() as { name: string }[];
+  if (!assetCols.some((c) => c.name === 'document_id')) {
+    database.exec('ALTER TABLE assets ADD COLUMN document_id TEXT');
   }
 }
 

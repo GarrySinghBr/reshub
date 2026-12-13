@@ -67,6 +67,7 @@ export interface Reference {
 export interface Asset {
   id: string;
   projectId: string;
+  documentId?: string | null;
   name: string;
   originalName: string;
   filename: string;

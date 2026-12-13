@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
-import { db, getUploadsRoot, nowIso } from '../db.js';
+import { db, getUploadsRoot, nowIso, slugifyFilename } from '../db.js';
 import type { Asset } from '../../../shared/types.js';
 
 export const assetsRouter = Router();
@@ -11,6 +11,7 @@ export const assetsRouter = Router();
 interface AssetRow {
   id: string;
   project_id: string;
+  document_id?: string | null;
   name: string;
   original_name: string;
   filename: string;
@@ -26,6 +27,7 @@ function mapAsset(row: AssetRow): Asset {
   return {
     id: row.id,
     projectId: row.project_id,
+    documentId: row.document_id ?? null,
     name: row.name,
     originalName: row.original_name,
     filename: cleanRel,
@@ -36,6 +38,19 @@ function mapAsset(row: AssetRow): Asset {
     url: `/uploads/${cleanRel}`,
     createdAt: row.created_at,
   };
+}
+
+function resolveDocumentSlug(documentId: string | null): string | null {
+  if (!documentId) return null;
+  const doc = db.prepare('SELECT title, file_path FROM documents WHERE id = ?').get(documentId) as
+    | { title: string; file_path: string }
+    | undefined;
+  if (!doc) return null;
+  if (doc.file_path) {
+    const base = path.basename(doc.file_path, path.extname(doc.file_path));
+    if (base) return slugifyFilename(base, 'paper');
+  }
+  return slugifyFilename(doc.title, 'paper');
 }
 
 function inferKind(mimeType: string, originalName: string): Asset['kind'] {
@@ -69,6 +84,10 @@ assetsRouter.get('/', (req, res) => {
 
 assetsRouter.post('/upload', upload.single('file'), (req, res) => {
   const projectId = typeof req.body?.projectId === 'string' ? req.body.projectId : '';
+  const documentId =
+    typeof req.body?.documentId === 'string' && req.body.documentId.trim()
+      ? req.body.documentId.trim()
+      : null;
   const file = req.file;
   if (!projectId || !file) {
     res.status(400).json({ error: 'projectId and file are required' });
@@ -86,7 +105,9 @@ assetsRouter.post('/upload', upload.single('file'), (req, res) => {
   }
 
   const kind = inferKind(file.mimetype, file.originalname);
-  const subdir = targetSubdir(kind);
+  const baseSubdir = targetSubdir(kind);
+  const docSlug = resolveDocumentSlug(documentId);
+  const subdir = docSlug ? `${baseSubdir}/${docSlug}` : baseSubdir;
   const ext = path.extname(file.originalname || '').slice(0, 12);
   const safeStem =
     path
@@ -109,11 +130,12 @@ assetsRouter.post('/upload', upload.single('file'), (req, res) => {
   const id = crypto.randomUUID();
   const now = nowIso();
   db.prepare(
-    `INSERT INTO assets (id, project_id, name, original_name, filename, mime_type, size, kind, tags_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO assets (id, project_id, document_id, name, original_name, filename, mime_type, size, kind, tags_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     projectId,
+    documentId,
     candidate,
     file.originalname,
     relPath,
@@ -129,7 +151,7 @@ assetsRouter.post('/upload', upload.single('file'), (req, res) => {
 });
 
 assetsRouter.post('/import-url', async (req, res) => {
-  const { projectId, pdfUrl, name = 'paper', tags = [] } = req.body ?? {};
+  const { projectId, documentId = null, pdfUrl, name = 'paper', tags = [] } = req.body ?? {};
   if (!projectId || !pdfUrl || typeof pdfUrl !== 'string') {
     res.status(400).json({ error: 'projectId and pdfUrl are required' });
     return;
@@ -163,25 +185,30 @@ assetsRouter.post('/import-url', async (req, res) => {
         .replace(/^-|-$/g, '')
         .slice(0, 56) || 'paper';
 
+    const cleanDocId = typeof documentId === 'string' && documentId.trim() ? documentId.trim() : null;
+    const docSlug = resolveDocumentSlug(cleanDocId);
+    const subdir = docSlug ? `pdfs/${docSlug}` : 'pdfs';
+
     const root = getUploadsRoot();
-    const destDir = path.join(root, 'pdfs');
+    const destDir = path.join(root, subdir);
     fs.mkdirSync(destDir, { recursive: true });
 
     let candidate = `${safeStem}.pdf`;
     if (fs.existsSync(path.join(destDir, candidate))) {
       candidate = `${safeStem}-${crypto.randomBytes(2).toString('hex')}.pdf`;
     }
-    const relPath = `pdfs/${candidate}`;
+    const relPath = `${subdir}/${candidate}`;
     fs.writeFileSync(path.join(destDir, candidate), buffer);
 
     const id = crypto.randomUUID();
     const now = nowIso();
     db.prepare(
-      `INSERT INTO assets (id, project_id, name, original_name, filename, mime_type, size, kind, tags_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO assets (id, project_id, document_id, name, original_name, filename, mime_type, size, kind, tags_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       String(projectId),
+      cleanDocId,
       candidate,
       candidate,
       relPath,
@@ -207,8 +234,19 @@ assetsRouter.patch('/:id', (req, res) => {
   }
   const name = typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : existing.name;
   const tagsJson = Array.isArray(req.body?.tags) ? JSON.stringify(req.body.tags) : existing.tags_json;
+  const documentId =
+    req.body?.documentId !== undefined
+      ? typeof req.body.documentId === 'string' && req.body.documentId.trim()
+        ? req.body.documentId.trim()
+        : null
+      : existing.document_id ?? null;
 
-  db.prepare('UPDATE assets SET name = ?, tags_json = ? WHERE id = ?').run(name, tagsJson, req.params.id);
+  db.prepare('UPDATE assets SET name = ?, tags_json = ?, document_id = ? WHERE id = ?').run(
+    name,
+    tagsJson,
+    documentId,
+    req.params.id
+  );
   const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(req.params.id) as AssetRow;
   res.json(mapAsset(updated));
 });

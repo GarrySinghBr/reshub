@@ -175,6 +175,14 @@ async function createWindow(url: string): Promise<void> {
     mainWindow?.show();
   });
 
+  mainWindow.on('enter-full-screen', () => {
+    mainWindow?.webContents.send('reshub:fullscreen-change', true);
+  });
+
+  mainWindow.on('leave-full-screen', () => {
+    mainWindow?.webContents.send('reshub:fullscreen-change', false);
+  });
+
   // Open external research links (DOI, arXiv, OpenAlex) in default OS browser
   mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
     if (appOrigin && targetUrl.startsWith(appOrigin)) {
@@ -192,6 +200,10 @@ async function createWindow(url: string): Promise<void> {
 
   await mainWindow.loadURL(url);
 }
+
+ipcMain.handle('reshub:is-fullscreen', () => {
+  return mainWindow?.isFullScreen() ?? false;
+});
 
 ipcMain.handle('reshub:pick-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow ?? undefined as unknown as BrowserWindow, {
