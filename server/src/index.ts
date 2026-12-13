@@ -7,6 +7,8 @@ import { documentsRouter } from './routes/documents.js';
 import { referencesRouter } from './routes/references.js';
 import { discoverRouter } from './routes/discover.js';
 import { assetsRouter } from './routes/assets.js';
+import { notesRouter } from './routes/notes.js';
+import { snapshotsRouter } from './routes/snapshots.js';
 
 initSchema();
 
@@ -26,6 +28,8 @@ app.use('/api/documents', documentsRouter);
 app.use('/api/references', referencesRouter);
 app.use('/api/discover', discoverRouter);
 app.use('/api/assets', assetsRouter);
+app.use('/api/notes', notesRouter);
+app.use('/api/snapshots', snapshotsRouter);
 
 if (process.env.NODE_ENV === 'production') {
   const clientDist = path.resolve(process.cwd(), 'dist/client');

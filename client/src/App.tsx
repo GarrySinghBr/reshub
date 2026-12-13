@@ -23,6 +23,9 @@ import { ReferenceLibrary } from '@/components/ReferenceLibrary';
 import { PaperDiscovery, type RelatedSeed } from '@/components/PaperDiscovery';
 import { ResearchVault } from '@/components/ResearchVault';
 import { PdfSplitPane } from '@/components/PdfSplitPane';
+import { ResearchNotes } from '@/components/ResearchNotes';
+import { CommandPalette } from '@/components/CommandPalette';
+import { ExportModal } from '@/components/ExportModal';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -55,6 +58,8 @@ export default function App() {
   const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
   const [activePdfId, setActivePdfId] = useState<string | null>(null);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [discoverSeed, setDiscoverSeed] = useState<RelatedSeed | null>(null);
   const [discoverDraftText, setDiscoverDraftText] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -75,6 +80,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
         e.preventDefault();
         setZenMode((z) => !z);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((o) => !o);
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -114,18 +122,30 @@ export default function App() {
     setAssets(list);
   }, []);
 
+  const refreshNotes = useCallback(async (projectId: string) => {
+    const list = await api.notes.list(projectId);
+    setNotes(list);
+  }, []);
+
+  const refreshSnapshots = useCallback(async (documentId: string) => {
+    const list = await api.snapshots.list(documentId);
+    setSnapshots(list);
+  }, []);
+
   useEffect(() => {
     if (!activeProjectId) return;
     let cancelled = false;
     async function loadProjectData() {
-      const [docs, refs, projectAssets] = await Promise.all([
+      const [docs, refs, projectAssets, projectNotes] = await Promise.all([
         api.documents.list(activeProjectId!),
         api.references.list(activeProjectId!),
         api.assets.list(activeProjectId!),
+        api.notes.list(activeProjectId!),
       ]);
       if (cancelled) return;
       setReferences(refs);
       setAssets(projectAssets);
+      setNotes(projectNotes);
       const firstPdf = projectAssets.find((a) => a.kind === 'pdf');
       setActivePdfId((prev) =>
         prev && projectAssets.some((a) => a.id === prev) ? prev : firstPdf?.id ?? null
@@ -158,6 +178,14 @@ export default function App() {
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
   const activeDocument = documents.find((d) => d.id === activeDocumentId) ?? null;
+
+  useEffect(() => {
+    if (!activeDocumentId) {
+      setSnapshots([]);
+      return;
+    }
+    refreshSnapshots(activeDocumentId).catch(() => setSnapshots([]));
+  }, [activeDocumentId, refreshSnapshots]);
 
   const scheduleDocumentPatch = useCallback((docId: string, patch: Partial<DocumentRecord>) => {
     setDocuments((prev) => prev.map((d) => (d.id === docId ? { ...d, ...patch } : d)));
@@ -281,6 +309,23 @@ export default function App() {
     setActivePdfId(saved.id);
   }
 
+  async function handleCreateSnapshot(label: string) {
+    if (!activeDocument) return;
+    await api.documents.update(activeDocument.id, {
+      proseContent: activeDocument.proseContent,
+      latexContent: activeDocument.latexContent,
+      mode: activeDocument.mode,
+      wordCount: activeDocument.wordCount,
+    });
+    await api.snapshots.create(activeDocument.id, label);
+    await refreshSnapshots(activeDocument.id);
+  }
+
+  async function handleRestoreSnapshot(snapshotId: string) {
+    const restored = await api.snapshots.restore(snapshotId);
+    setDocuments((prev) => prev.map((d) => (d.id === restored.id ? restored : d)));
+  }
+
   function handleChangeMode(mode: EditorMode) {
     if (!activeDocument) return;
     scheduleDocumentPatch(activeDocument.id, { mode });
@@ -334,7 +379,7 @@ export default function App() {
           counts={{ references: references.length, assets: assets.length, notes: notes.length }}
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-          onOpenCommandPalette={() => {}}
+          onOpenCommandPalette={() => setCommandOpen(true)}
         />
       )}
 
@@ -368,7 +413,7 @@ export default function App() {
           onToggleZen={() => setZenMode((z) => !z)}
           pdfSplitOpen={pdfSplitOpen}
           onTogglePdfSplit={() => setPdfSplitOpen((v) => !v)}
-          onOpenExport={() => {}}
+          onOpenExport={() => setExportOpen(true)}
         />
 
         <main className="flex-1 min-h-0 flex overflow-hidden">
@@ -493,18 +538,14 @@ export default function App() {
                 onInsertFigure={handleInsertFigure}
                 onOpenPdfSplit={handleOpenPdfSplit}
               />
-            ) : (
-              <div className="h-full overflow-y-auto flex items-center justify-center p-8">
-                <div className="max-w-lg text-center space-y-2">
-                  <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                    {activeSection}
-                  </p>
-                  <p className="text-sm text-[var(--text-secondary)]">
-                    Module coming in the next commits.
-                  </p>
-                </div>
-              </div>
-            )}
+            ) : activeSection === 'notes' && activeProjectId ? (
+              <ResearchNotes
+                projectId={activeProjectId}
+                notes={notes}
+                references={references}
+                onRefresh={() => refreshNotes(activeProjectId)}
+              />
+            ) : null}
           </div>
 
           {showInspector && activeDocument && (
@@ -517,8 +558,8 @@ export default function App() {
               onInsertFigure={handleInsertFigure}
               onOpenPdf={handleOpenPdfSplit}
               onUpdateDocument={(patch) => scheduleDocumentPatch(activeDocument.id, patch)}
-              onCreateSnapshot={() => {}}
-              onRestoreSnapshot={() => {}}
+              onCreateSnapshot={handleCreateSnapshot}
+              onRestoreSnapshot={handleRestoreSnapshot}
             />
           )}
         </main>
@@ -528,6 +569,29 @@ export default function App() {
         open={newProjectModalOpen}
         onClose={() => setNewProjectModalOpen(false)}
         onCreate={handleCreateProject}
+      />
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        documents={documents}
+        references={references}
+        assets={assets}
+        onSelectDocument={setActiveDocumentId}
+        onSelectSection={setActiveSection}
+        onSwitchMode={handleChangeMode}
+        onCiteReference={handleInsertCitation}
+        onOpenPdf={handleOpenPdfSplit}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleZen={() => setZenMode((z) => !z)}
+        onOpenExport={() => setExportOpen(true)}
+      />
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        document={activeDocument}
+        references={references}
       />
     </div>
   );
