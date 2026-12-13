@@ -2,7 +2,9 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const DATA_DIR = process.env.RESHUB_DATA_DIR
+  ? path.resolve(process.env.RESHUB_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 export const DB_PATH = path.join(DATA_DIR, 'reshub.db');
 
