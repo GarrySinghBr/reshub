@@ -15,6 +15,8 @@ import { Sidebar, type WorkspaceSection } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
 import { Inspector } from '@/components/Inspector';
 import { NewProjectModal } from '@/components/NewProjectModal';
+import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
+import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
   const clean = text
@@ -27,7 +29,7 @@ function countWords(text: string): number {
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('reshub-theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   });
 
   const [projects, setProjects] = useState<Project[]>([]);
@@ -49,6 +51,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   const saveTimerRef = useRef<number | null>(null);
+  const proseEditorRef = useRef<ProseEditorHandle | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -76,7 +79,7 @@ export default function App() {
           const created = await api.projects.create({
             name: 'My Research Workspace',
             description: 'Default workspace for papers, notes, and literature.',
-            color: '#B85D3B',
+            color: '#748FFC',
           });
           list = [created];
         }
@@ -258,18 +261,58 @@ export default function App() {
         />
 
         <main className="flex-1 min-h-0 flex overflow-hidden">
-          <div className="flex-1 min-w-0 h-full overflow-y-auto flex items-center justify-center p-8">
-            <div className="max-w-lg text-center space-y-2">
-              <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                {activeSection === 'editor' ? activeDocument?.mode : activeSection}
-              </p>
-              <h2 className="font-serif-editorial text-2xl text-[var(--text-primary)]">
-                {activeDocument?.title ?? 'Workspace Ready'}
-              </h2>
-              <p className="text-sm text-[var(--text-secondary)]">
-                Workspace shell connected to local SQLite persistence. Editors and research modules coming next.
-              </p>
-            </div>
+          <div className="flex-1 min-w-0 h-full overflow-hidden">
+            {activeSection === 'editor' && activeDocument ? (
+              activeDocument.mode === 'prose' ? (
+                <ProseEditor
+                  ref={proseEditorRef}
+                  documentId={activeDocument.id}
+                  content={activeDocument.proseContent}
+                  onChange={(proseContent) =>
+                    scheduleDocumentPatch(activeDocument.id, {
+                      proseContent,
+                      wordCount: countWords(proseContent),
+                    })
+                  }
+                  onConvertToLatex={() => {
+                    const latexContent = convertProseHtmlToLatex(
+                      activeDocument.proseContent,
+                      activeDocument.title
+                    );
+                    scheduleDocumentPatch(activeDocument.id, {
+                      latexContent,
+                      mode: 'visual-latex',
+                      wordCount: countWords(latexContent),
+                    });
+                  }}
+                />
+              ) : (
+                <div className="h-full overflow-y-auto flex items-center justify-center p-8">
+                  <div className="max-w-lg text-center space-y-2">
+                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      {activeDocument.mode}
+                    </p>
+                    <h2 className="font-serif-editorial text-2xl text-[var(--text-primary)]">
+                      {activeDocument.title}
+                    </h2>
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      LaTeX source editor and Visual LaTeX builder are coming in the next commits.
+                    </p>
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="h-full overflow-y-auto flex items-center justify-center p-8">
+                <div className="max-w-lg text-center space-y-2">
+                  <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                    {activeSection}
+                  </p>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Module coming in the next commits.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {showInspector && activeDocument && (

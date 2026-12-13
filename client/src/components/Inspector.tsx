@@ -258,7 +258,7 @@ export function Inspector({
               />
               <button
                 type="submit"
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] transition-colors"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] transition-colors"
                 title="Save Snapshot"
               >
                 <Plus className="w-3.5 h-3.5" />

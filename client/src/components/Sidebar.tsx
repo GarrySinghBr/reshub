@@ -78,10 +78,10 @@ export function Sidebar({
       <div className="px-3.5 pt-3.5 pb-2.5 border-b border-[var(--border-subtle)]">
         <div className="flex items-center justify-between px-1 mb-2.5">
           <div className="flex items-center gap-2">
-            <span className="w-5 h-5 rounded-md bg-[var(--accent)] text-white flex items-center justify-center font-serif-editorial text-xs font-semibold">
+            <span className="w-5 h-5 rounded-md bg-[var(--primary-btn)] text-[var(--primary-btn-text)] flex items-center justify-center text-xs font-semibold">
               R
             </span>
-            <span className="font-serif-editorial text-[15px] font-medium tracking-tight text-[var(--text-primary)]">
+            <span className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">
               ResHub
             </span>
           </div>
@@ -103,7 +103,7 @@ export function Sidebar({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: activeProject?.color ?? '#B85D3B' }}
+                style={{ backgroundColor: activeProject?.color ?? '#748FFC' }}
               />
               <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                 {activeProject?.name ?? 'Select Project'}

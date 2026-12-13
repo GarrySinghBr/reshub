@@ -2,42 +2,48 @@
 @import "katex/dist/katex.min.css";
 
 :root {
-  --bg-canvas: #faf9f6;
+  --bg-canvas: #f8f9fb;
   --bg-surface: #ffffff;
-  --bg-sidebar: #f4f2ee;
-  --bg-hover: #ece9e2;
-  --bg-subtle: #f7f5f0;
-  --border-subtle: #e7e4dc;
-  --border-strong: #d6d2c7;
-  --text-primary: #1a1918;
-  --text-secondary: #68645d;
-  --text-muted: #938e85;
-  --accent: #b85d3b;
-  --accent-hover: #9f4d2f;
-  --accent-soft: rgba(184, 93, 59, 0.12);
-  --shadow-soft: 0 1px 2px rgba(26, 25, 24, 0.04), 0 4px 16px rgba(26, 25, 24, 0.04);
-  --shadow-float: 0 8px 30px rgba(26, 25, 24, 0.08), 0 1px 3px rgba(26, 25, 24, 0.05);
+  --bg-sidebar: #f2f4f7;
+  --bg-hover: #e9ecf1;
+  --bg-subtle: #f4f6f9;
+  --border-subtle: #e3e6ec;
+  --border-strong: #cdd3de;
+  --text-primary: #0d0f12;
+  --text-secondary: #585f6d;
+  --text-muted: #8890a0;
+  --accent: #3b5bdb;
+  --accent-hover: #2f4bc0;
+  --accent-soft: rgba(59, 91, 219, 0.09);
+  --primary-btn: #111317;
+  --primary-btn-hover: #232730;
+  --primary-btn-text: #ffffff;
+  --shadow-soft: 0 1px 2px rgba(13, 15, 18, 0.04), 0 4px 16px rgba(13, 15, 18, 0.04);
+  --shadow-float: 0 10px 32px rgba(13, 15, 18, 0.09), 0 1px 3px rgba(13, 15, 18, 0.06);
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .dark {
-  --bg-canvas: #161615;
-  --bg-surface: #1e1e1c;
-  --bg-sidebar: #191917;
-  --bg-hover: #262623;
-  --bg-subtle: #222220;
-  --border-subtle: #2d2d29;
-  --border-strong: #3d3d37;
-  --text-primary: #eceae4;
-  --text-secondary: #a19d95;
-  --text-muted: #706c65;
-  --accent: #d97757;
-  --accent-hover: #e58869;
-  --accent-soft: rgba(217, 119, 87, 0.16);
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.25);
-  --shadow-float: 0 12px 36px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --bg-canvas: #0b0c0e;
+  --bg-surface: #121418;
+  --bg-sidebar: #0e1013;
+  --bg-hover: #1b1e24;
+  --bg-subtle: #16191f;
+  --border-subtle: #20242c;
+  --border-strong: #2e3440;
+  --text-primary: #f2f4f8;
+  --text-secondary: #98a0ae;
+  --text-muted: #666e7d;
+  --accent: #748ffc;
+  --accent-hover: #8ba3ff;
+  --accent-soft: rgba(116, 143, 252, 0.14);
+  --primary-btn: #f2f4f8;
+  --primary-btn-hover: #dde2ec;
+  --primary-btn-text: #0b0c0e;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 14px 40px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 html,
@@ -75,6 +81,119 @@ body,
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+}
+
+/* Prose TipTap editorial typography */
+.prose-canvas {
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 1.78;
+}
+
+.prose-canvas h1 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin-top: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.prose-canvas h2 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose-canvas h3 {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 500;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.prose-canvas p {
+  margin-bottom: 0.9rem;
+}
+
+.prose-canvas p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted);
+  pointer-events: none;
+  height: 0;
+}
+
+.prose-canvas ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.prose-canvas ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.prose-canvas ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.prose-canvas ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.prose-canvas ul[data-type="taskList"] li input[type="checkbox"] {
+  margin-top: 0.35rem;
+  accent-color: var(--accent);
+}
+
+.prose-canvas blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 1rem;
+  margin: 1.25rem 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.prose-canvas pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.prose-canvas code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-subtle);
+  padding: 0.12rem 0.35rem;
+  border-radius: 5px;
+}
+
+.prose-canvas pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.prose-canvas hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.75rem 0;
 }
 
 /* Academic paper print rules */

@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 
 const PROJECT_COLORS = [
-  '#B85D3B',
-  '#4A6B82',
-  '#4F7A5B',
-  '#7D5A82',
-  '#A67C37',
-  '#5A626A',
+  '#748FFC',
+  '#E2E6EF',
+  '#3B5BDB',
+  '#5C7C89',
+  '#6BA98A',
+  '#8A7BA8',
 ];
 
 interface NewProjectModalProps {
@@ -124,7 +124,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
             <button
               type="submit"
               disabled={!name.trim() || submitting}
-              className="px-4 py-2 rounded-xl text-xs font-medium bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] disabled:opacity-40 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-medium bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] disabled:opacity-40 transition-colors"
             >
               {submitting ? 'Creating...' : 'Create Project'}
             </button>
