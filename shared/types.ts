@@ -113,6 +113,8 @@ export interface DiscoveredPaper {
   venue: string;
   abstract: string;
   citationCount: number | null;
+  citationSource?: 'crossref' | 'openalex';
+  openAlexCitationCount?: number | null;
   url: string;
   pdfUrl: string;
   isOpenAccess: boolean;

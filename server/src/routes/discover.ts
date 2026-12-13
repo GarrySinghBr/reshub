@@ -112,6 +112,8 @@ function mapOpenAlexWork(w: OpenAlexWork): DiscoveredPaper {
     venue: w.primary_location?.source?.display_name || '',
     abstract: reconstructAbstract(w.abstract_inverted_index),
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : null,
+    citationSource: typeof w.cited_by_count === 'number' ? 'openalex' : undefined,
+    openAlexCitationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : null,
     url,
     pdfUrl,
     isOpenAccess: Boolean(w.open_access?.is_oa || pdfUrl),
@@ -207,6 +209,62 @@ async function searchArxiv(q: string, maxResults = 8, sort?: string): Promise<Di
   });
 }
 
+function normalizeDoi(doi?: string): string {
+  return (doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').trim().toLowerCase();
+}
+
+/**
+ * Cross-verify publisher-level citation counts via a single batched Crossref query.
+ * OpenAlex's cited_by_count often includes preprints, repositories, or noisy automated matches;
+ * Crossref's is-referenced-by-count reflects authoritative publisher DOI citations.
+ */
+async function enrichWithCrossrefCitations(papers: DiscoveredPaper[]): Promise<DiscoveredPaper[]> {
+  const dois = Array.from(
+    new Set(
+      papers
+        .map((p) => normalizeDoi(p.doi))
+        .filter((d) => d && !d.startsWith('10.48550/arxiv'))
+    )
+  ).slice(0, 20);
+
+  if (dois.length === 0) return papers;
+
+  try {
+    const filter = dois.map((d) => `doi:${d}`).join(',');
+    const url = `https://api.crossref.org/works?filter=${encodeURIComponent(filter)}&rows=${dois.length}&select=DOI,is-referenced-by-count`;
+    const resp = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(1800),
+    });
+    if (!resp.ok) return papers;
+
+    const data = (await resp.json()) as {
+      message?: { items?: { DOI?: string; 'is-referenced-by-count'?: number }[] };
+    };
+    const crossrefMap = new Map<string, number>();
+    for (const item of data.message?.items || []) {
+      if (item.DOI && typeof item['is-referenced-by-count'] === 'number') {
+        crossrefMap.set(normalizeDoi(item.DOI), item['is-referenced-by-count']);
+      }
+    }
+
+    return papers.map((p) => {
+      const doi = normalizeDoi(p.doi);
+      if (doi && crossrefMap.has(doi)) {
+        return {
+          ...p,
+          openAlexCitationCount: p.openAlexCitationCount ?? p.citationCount,
+          citationCount: crossrefMap.get(doi)!,
+          citationSource: 'crossref',
+        };
+      }
+      return p;
+    });
+  } catch {
+    return papers;
+  }
+}
+
 function deduplicatePapers(papers: DiscoveredPaper[]): DiscoveredPaper[] {
   const seen = new Set<string>();
   const out: DiscoveredPaper[] = [];
@@ -256,7 +314,7 @@ discoverRouter.get('/search', async (req, res) => {
     }
 
     const batches = await Promise.all(tasks);
-    let papers = deduplicatePapers(batches.flat());
+    let papers = await enrichWithCrossrefCitations(deduplicatePapers(batches.flat()));
 
     if (sort === 'citations') {
       papers = papers.sort((a, b) => (b.citationCount ?? -1) - (a.citationCount ?? -1));
@@ -284,10 +342,11 @@ discoverRouter.post('/from-text', async (req, res) => {
       searchOpenAlex({ q: query, perPage: 10 }).catch(() => []),
       searchArxiv(query, 5).catch(() => []),
     ]);
+    const papers = await enrichWithCrossrefCitations(deduplicatePapers([...oa, ...ax]));
     res.json({
       query,
       extractedTerms,
-      papers: deduplicatePapers([...oa, ...ax]),
+      papers,
     });
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : 'Draft-based discovery failed' });
@@ -341,7 +400,8 @@ discoverRouter.get('/related', async (req, res) => {
       url.searchParams.set('per-page', '15');
       const r = await fetch(url.toString(), { headers: { 'User-Agent': UA } });
       const data = (await r.json()) as { results?: OpenAlexWork[] };
-      res.json({ papers: (data.results || []).map(mapOpenAlexWork), resolvedOpenAlexId: openAlexId });
+      const papers = await enrichWithCrossrefCitations((data.results || []).map(mapOpenAlexWork));
+      res.json({ papers, resolvedOpenAlexId: openAlexId });
       return;
     }
 
@@ -353,8 +413,11 @@ discoverRouter.get('/related', async (req, res) => {
     if (idList.length === 0) {
       // Graceful fallback: search by title keywords
       const fallback = await searchOpenAlex({ q: seedWork.display_name || title, perPage: 10 }).catch(() => []);
+      const papers = await enrichWithCrossrefCitations(
+        fallback.filter((p) => p.openAlexId !== openAlexId)
+      );
       res.json({
-        papers: fallback.filter((p) => p.openAlexId !== openAlexId),
+        papers,
         resolvedOpenAlexId: openAlexId,
       });
       return;
@@ -365,7 +428,8 @@ discoverRouter.get('/related', async (req, res) => {
     url.searchParams.set('per-page', '15');
     const r = await fetch(url.toString(), { headers: { 'User-Agent': UA } });
     const data = (await r.json()) as { results?: OpenAlexWork[] };
-    res.json({ papers: (data.results || []).map(mapOpenAlexWork), resolvedOpenAlexId: openAlexId });
+    const papers = await enrichWithCrossrefCitations((data.results || []).map(mapOpenAlexWork));
+    res.json({ papers, resolvedOpenAlexId: openAlexId });
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : 'Related papers lookup failed' });
   }
