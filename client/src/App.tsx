@@ -17,6 +17,7 @@ import { Inspector } from '@/components/Inspector';
 import { NewProjectModal } from '@/components/NewProjectModal';
 import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
 import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
+import { VisualLatexEditor } from '@/components/VisualLatexEditor';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -306,19 +307,21 @@ export default function App() {
                   onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
                 />
               ) : (
-                <div className="h-full overflow-y-auto flex items-center justify-center p-8">
-                  <div className="max-w-lg text-center space-y-2">
-                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                      {activeDocument.mode}
-                    </p>
-                    <h2 className="font-serif-editorial text-2xl text-[var(--text-primary)]">
-                      {activeDocument.title}
-                    </h2>
-                    <p className="text-sm text-[var(--text-secondary)]">
-                      Visual LaTeX builder mode is coming in the very next commit.
-                    </p>
-                  </div>
-                </div>
+                <VisualLatexEditor
+                  documentId={activeDocument.id}
+                  latex={activeDocument.latexContent}
+                  onChangeLatex={(latexContent) =>
+                    scheduleDocumentPatch(activeDocument.id, {
+                      latexContent,
+                      wordCount: countWords(latexContent),
+                    })
+                  }
+                  references={references}
+                  assets={assets}
+                  layout={activeDocument.layout}
+                  citationStyle={activeDocument.citationStyle}
+                  onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
+                />
               )
             ) : (
               <div className="h-full overflow-y-auto flex items-center justify-center p-8">
