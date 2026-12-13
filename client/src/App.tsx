@@ -9,6 +9,7 @@ import type {
   Reference,
   ResearchNote,
   ThemeMode,
+  WorkspaceStatus,
 } from '@shared/types';
 import { api } from '@/lib/api';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '@/lib/templates';
@@ -26,6 +27,7 @@ import { PdfSplitPane } from '@/components/PdfSplitPane';
 import { ResearchNotes } from '@/components/ResearchNotes';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ExportModal } from '@/components/ExportModal';
+import { ConnectFolderScreen } from '@/components/ConnectFolderScreen';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -42,6 +44,7 @@ export default function App() {
     return saved === 'light' ? 'light' : 'dark';
   });
 
+  const [workspace, setWorkspace] = useState<WorkspaceStatus | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -102,7 +105,15 @@ export default function App() {
     const bridge = window.reshubDesktop;
     if (!bridge?.onMenuAction) return;
     return bridge.onMenuAction((action) => {
-      if (action === 'new-project') setNewProjectModalOpen(true);
+      if (action === 'switch-folder') {
+        api.workspace.disconnect().then((status) => {
+          setWorkspace(status);
+          setProjects([]);
+          setActiveProjectId(null);
+          setDocuments([]);
+          setActiveDocumentId(null);
+        });
+      } else if (action === 'new-project') setNewProjectModalOpen(true);
       else if (action === 'export') setExportOpen(true);
       else if (action === 'command-palette') setCommandOpen((o) => !o);
       else if (action === 'toggle-zen') setZenMode((z) => !z);
@@ -110,27 +121,35 @@ export default function App() {
     });
   }, []);
 
-  // Load projects on boot
+  const loadWorkspaceProjects = useCallback(async () => {
+    let list = await api.projects.list();
+    if (list.length === 0) {
+      const created = await api.projects.create({
+        name: 'Research',
+        description: 'Connected local research workspace.',
+        color: '#748FFC',
+      });
+      list = [created];
+    }
+    setProjects(list);
+    setActiveProjectId(list[0].id);
+  }, []);
+
+  // Check connected folder on boot
   useEffect(() => {
     async function boot() {
       try {
-        let list = await api.projects.list();
-        if (list.length === 0) {
-          const created = await api.projects.create({
-            name: 'My Research Workspace',
-            description: 'Default workspace for papers, notes, and literature.',
-            color: '#748FFC',
-          });
-          list = [created];
+        const ws = await api.workspace.status();
+        setWorkspace(ws);
+        if (ws.connected) {
+          await loadWorkspaceProjects();
         }
-        setProjects(list);
-        setActiveProjectId(list[0].id);
       } finally {
         setLoading(false);
       }
     }
     boot();
-  }, []);
+  }, [loadWorkspaceProjects]);
 
   // Load project documents & references when activeProjectId changes
   const refreshReferences = useCallback(async (projectId: string) => {
@@ -382,8 +401,21 @@ export default function App() {
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-secondary)] text-sm">
-        Loading ResHub...
+        Loading ResHub…
       </div>
+    );
+  }
+
+  if (!workspace?.connected) {
+    return (
+      <ConnectFolderScreen
+        status={workspace ?? { connected: false, activePath: null, name: null, recent: [] }}
+        onConnect={async (folderPath, includeStarter) => {
+          const next = await api.workspace.connect(folderPath, includeStarter);
+          setWorkspace(next);
+          await loadWorkspaceProjects();
+        }}
+      />
     );
   }
 

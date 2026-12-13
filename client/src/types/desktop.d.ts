@@ -1,7 +1,8 @@
 export interface ResHubDesktopBridge {
   isElectron: boolean;
   platform: string;
-  openDataFolder: () => Promise<string>;
+  pickFolder: () => Promise<string | null>;
+  openDataFolder: (targetPath?: string) => Promise<string>;
   onMenuAction: (callback: (action: string) => void) => () => void;
 }
 

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { db, nowIso } from '../db.js';
+import { db, nowIso, syncDocumentFileOnDisk } from '../db.js';
 import type { DocumentRecord, EditorMode, DocumentLayout, CitationStyle } from '../../../shared/types.js';
 
 export const documentsRouter = Router();
@@ -9,6 +9,7 @@ interface DocumentRow {
   id: string;
   project_id: string;
   title: string;
+  file_path: string;
   mode: EditorMode;
   prose_content: string;
   latex_content: string;
@@ -24,6 +25,7 @@ function mapDocument(row: DocumentRow): DocumentRecord {
     id: row.id,
     projectId: row.project_id,
     title: row.title,
+    filePath: row.file_path,
     mode: row.mode,
     proseContent: row.prose_content,
     latexContent: row.latex_content,
@@ -73,14 +75,22 @@ documentsRouter.post('/', (req, res) => {
 
   const id = crypto.randomUUID();
   const now = nowIso();
+  const safeTitle = String(title).trim() || 'Untitled Document';
+  const filePath = syncDocumentFileOnDisk({
+    title: safeTitle,
+    mode,
+    proseContent: String(proseContent),
+    latexContent: String(latexContent),
+  });
   db.prepare(
     `INSERT INTO documents
-      (id, project_id, title, mode, prose_content, latex_content, layout, citation_style, word_count, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, project_id, title, file_path, mode, prose_content, latex_content, layout, citation_style, word_count, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     projectId,
-    String(title).trim() || 'Untitled Document',
+    safeTitle,
+    filePath,
     mode,
     String(proseContent),
     String(latexContent),
@@ -111,11 +121,19 @@ documentsRouter.patch('/:id', (req, res) => {
   const wordCount = typeof req.body?.wordCount === 'number' ? req.body.wordCount : existing.word_count;
   const now = nowIso();
 
+  const filePath = syncDocumentFileOnDisk({
+    title,
+    mode,
+    proseContent,
+    latexContent,
+    filePath: existing.file_path,
+  });
+
   db.prepare(
     `UPDATE documents
-     SET title = ?, mode = ?, prose_content = ?, latex_content = ?, layout = ?, citation_style = ?, word_count = ?, updated_at = ?
+     SET title = ?, file_path = ?, mode = ?, prose_content = ?, latex_content = ?, layout = ?, citation_style = ?, word_count = ?, updated_at = ?
      WHERE id = ?`
-  ).run(title, mode, proseContent, latexContent, layout, citationStyle, wordCount, now, req.params.id);
+  ).run(title, filePath, mode, proseContent, latexContent, layout, citationStyle, wordCount, now, req.params.id);
 
   db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now, existing.project_id);
   const updated = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id) as DocumentRow;

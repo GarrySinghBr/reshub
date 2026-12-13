@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { db, nowIso } from '../db.js';
+import { db, nowIso, syncBibtexFileOnDisk } from '../db.js';
 import { buildBibtex, makeCiteKey, parseBibtexEntries } from '../lib/bibtex.js';
 import type { ReadingStatus, Reference } from '../../../shared/types.js';
 
@@ -114,6 +114,7 @@ function insertReference(projectId: string, payload: Partial<Reference> & { titl
   );
 
   const row = db.prepare('SELECT * FROM refs WHERE id = ?').get(id) as RefRow;
+  syncBibtexFileOnDisk();
   return mapRef(row);
 }
 
@@ -278,6 +279,7 @@ referencesRouter.patch('/:id', (req, res) => {
   );
 
   const updated = db.prepare('SELECT * FROM refs WHERE id = ?').get(req.params.id) as RefRow;
+  syncBibtexFileOnDisk();
   res.json(mapRef(updated));
 });
 
@@ -287,5 +289,6 @@ referencesRouter.delete('/:id', (req, res) => {
     res.status(404).json({ error: 'Reference not found' });
     return;
   }
+  syncBibtexFileOnDisk();
   res.status(204).end();
 });

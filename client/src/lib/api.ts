@@ -6,6 +6,7 @@ import type {
   ResearchNote,
   DocumentSnapshot,
   DiscoveredPaper,
+  WorkspaceStatus,
 } from '@shared/types';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -30,6 +31,16 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => request<{ status: string }>('/api/health'),
+
+  workspace: {
+    status: () => request<WorkspaceStatus>('/api/workspace/status'),
+    connect: (folderPath: string, includeStarter = true) =>
+      request<WorkspaceStatus>('/api/workspace/connect', {
+        method: 'POST',
+        body: JSON.stringify({ folderPath, includeStarter }),
+      }),
+    disconnect: () => request<WorkspaceStatus>('/api/workspace/disconnect', { method: 'POST' }),
+  },
 
   projects: {
     list: () => request<Project[]>('/api/projects'),

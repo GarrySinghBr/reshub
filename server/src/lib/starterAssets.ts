@@ -1,16 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { UPLOADS_DIR } from '../db.js';
+import { getActiveFolder, getWorkspaceDirs } from '../db.js';
 
-export const SAMPLE_FIGURE_FILENAME = 'starter_sparse_routing_ablation.svg';
-export const SAMPLE_PDF_FILENAME = 'starter_reshub_guide.pdf';
+export const SAMPLE_FIGURE_REL = 'figures/ablation-chart.svg';
+export const SAMPLE_PDF_REL = 'pdfs/reshub-guide.pdf';
 
 const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340">
   <rect width="680" height="340" rx="10" fill="#ffffff"/>
   <rect x="0.5" y="0.5" width="679" height="339" rx="10" fill="none" stroke="#e3e6ec"/>
   <text x="340" y="34" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#111318">Long-Context Scientific QA: Accuracy vs. Peak Memory (32k Tokens)</text>
 
-  <!-- Grid lines -->
   <g stroke="#eceff4" stroke-width="1">
     <line x1="80" y1="70" x2="620" y2="70"/>
     <line x1="80" y1="120" x2="620" y2="120"/>
@@ -19,11 +18,9 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340
     <line x1="80" y1="270" x2="620" y2="270"/>
   </g>
 
-  <!-- Axes -->
   <line x1="80" y1="64" x2="80" y2="270" stroke="#98a0ae" stroke-width="1.2"/>
   <line x1="80" y1="270" x2="620" y2="270" stroke="#98a0ae" stroke-width="1.2"/>
 
-  <!-- Y axis ticks -->
   <g font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#585f6d" text-anchor="end">
     <text x="70" y="74">95%</text>
     <text x="70" y="124">90%</text>
@@ -33,7 +30,6 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340
   </g>
   <text x="24" y="170" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#585f6d" transform="rotate(-90 24 170)">Exact Match (%)</text>
 
-  <!-- Bars: Dense, FlashAttention-2, Ring, Sparse Routing (Ours) -->
   <g font-family="Inter, Helvetica, Arial, sans-serif">
     <rect x="125" y="178" width="76" height="92" rx="4" fill="#cbd2df"/>
     <text x="163" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="#3b4252">84.2%</text>
@@ -58,10 +54,6 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340
 </svg>
 `;
 
-/**
- * Generates a compact, standards-compliant PDF 1.4 document with no external dependencies
- * so users can immediately try the side-by-side PDF Split Reader on first launch.
- */
 function buildMinimalPdf(lines: { text: string; size: number; y: number; bold?: boolean }[]): Buffer {
   const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const streamLines = ['BT'];
@@ -104,34 +96,35 @@ export function ensureStarterVaultFiles(): {
   pdfPath: string;
   pdfSize: number;
 } {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const root = getActiveFolder();
+  if (!root) {
+    throw new Error('No active workspace folder');
+  }
+  const dirs = getWorkspaceDirs(root);
+  fs.mkdirSync(dirs.figures, { recursive: true });
+  fs.mkdirSync(dirs.pdfs, { recursive: true });
 
-  const figurePath = path.join(UPLOADS_DIR, SAMPLE_FIGURE_FILENAME);
+  const figurePath = path.join(dirs.root, SAMPLE_FIGURE_REL);
   if (!fs.existsSync(figurePath)) {
     fs.writeFileSync(figurePath, SAMPLE_SVG, 'utf8');
   }
 
-  const pdfPath = path.join(UPLOADS_DIR, SAMPLE_PDF_FILENAME);
+  const pdfPath = path.join(dirs.root, SAMPLE_PDF_REL);
   if (!fs.existsSync(pdfPath)) {
     const pdfBuf = buildMinimalPdf([
-      { text: 'ResHub Research Workstation - Quick-Start Reference', size: 16, y: 720, bold: true },
-      { text: 'Sample Companion PDF for Side-by-Side Split Reading', size: 11, y: 698 },
-      { text: '1. Three Writing Modes', size: 13, y: 658, bold: true },
-      { text: '- Prose Mode: Draft literature reviews, outlines, and checklists cleanly.', size: 10, y: 638 },
-      { text: '- Visual LaTeX: Add sections, equations, tables, and figures with zero syntax memorization.', size: 10, y: 622 },
-      { text: '- LaTeX Source: Full CodeMirror editor with \\cite{} and \\ref{} autocomplete + live KaTeX.', size: 10, y: 606 },
-      { text: '2. Finding Related Papers (OpenAlex + arXiv)', size: 13, y: 568, bold: true },
-      { text: '- Open Discover Papers in the left rail to search 250M+ scholarly works.', size: 10, y: 548 },
-      { text: '- Click Match Active Draft to extract keywords directly from your manuscript.', size: 10, y: 532 },
-      { text: '- Click Related on any paper to browse Related Works, Cited By, and References.', size: 10, y: 516 },
-      { text: '3. Local Vault & Split PDF Reading', size: 13, y: 478, bold: true },
-      { text: '- Upload PDFs, figures, and CSV/JSON datasets in Research Vault (stored in ./data/uploads/).', size: 10, y: 458 },
-      { text: '- Click PDF Split in the top bar anytime to read papers next to your editor.', size: 10, y: 442 },
-      { text: '- Save open-access PDFs straight from Discover Papers into your project Vault.', size: 10, y: 426 },
-      { text: '4. Keyboard Shortcuts & Export', size: 13, y: 388, bold: true },
-      { text: '- Cmd+K (Ctrl+K): Command Palette to jump to any doc, citation, PDF, or mode.', size: 10, y: 368 },
-      { text: '- Cmd+\\ (Ctrl+\\): Toggle Zen Focus Mode for distraction-free writing.', size: 10, y: 352 },
-      { text: '- Export: Download standalone .tex, references.bib, Markdown .md, or Print to PDF.', size: 10, y: 336 },
+      { text: 'ResHub Research Workstation - Quick-Start Guide', size: 16, y: 720, bold: true },
+      { text: 'Stored cleanly inside your connected folder under pdfs/reshub-guide.pdf', size: 11, y: 698 },
+      { text: '1. Folder-First Local Storage', size: 13, y: 658, bold: true },
+      { text: '- papers/ holds real .tex manuscripts you can also open in Overleaf or VS Code.', size: 10, y: 638 },
+      { text: '- notes/ holds real .md drafts, outlines, and experiment logs.', size: 10, y: 622 },
+      { text: '- figures/ and pdfs/ hold your local plots and papers.', size: 10, y: 606 },
+      { text: '- references.bib stays automatically synced at the root of your folder.', size: 10, y: 590 },
+      { text: '2. Borderless Writing & LaTeX', size: 13, y: 552, bold: true },
+      { text: '- Write directly on a calm flowing canvas; type / to add equations, tables, or figures.', size: 10, y: 532 },
+      { text: '- Switch to LaTeX anytime for syntax-highlighted source + live KaTeX preview.', size: 10, y: 516 },
+      { text: '3. Library & Paper Discovery', size: 13, y: 478, bold: true },
+      { text: '- Search OpenAlex and arXiv or match keywords directly from your active draft.', size: 10, y: 458 },
+      { text: '- Save references straight to references.bib and download OA PDFs to pdfs/.', size: 10, y: 442 },
     ]);
     fs.writeFileSync(pdfPath, pdfBuf);
   }

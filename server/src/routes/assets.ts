@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
-import { db, nowIso, UPLOADS_DIR } from '../db.js';
+import { db, getUploadsRoot, nowIso } from '../db.js';
 import type { Asset } from '../../../shared/types.js';
 
 export const assetsRouter = Router();
@@ -22,17 +22,18 @@ interface AssetRow {
 }
 
 function mapAsset(row: AssetRow): Asset {
+  const cleanRel = row.filename.replace(/^\/+/, '');
   return {
     id: row.id,
     projectId: row.project_id,
     name: row.name,
     originalName: row.original_name,
-    filename: row.filename,
+    filename: cleanRel,
     mimeType: row.mime_type,
     size: row.size,
     kind: row.kind,
     tags: JSON.parse(row.tags_json || '[]'),
-    url: `/uploads/${row.filename}`,
+    url: `/uploads/${cleanRel}`,
     createdAt: row.created_at,
   };
 }
@@ -45,21 +46,15 @@ function inferKind(mimeType: string, originalName: string): Asset['kind'] {
   return 'other';
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '').slice(0, 12);
-    const safeStem = path
-      .basename(file.originalname || 'file', ext)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 48);
-    cb(null, `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeStem}${ext}`);
-  },
-});
+function targetSubdir(kind: Asset['kind']): string {
+  if (kind === 'image') return 'figures';
+  if (kind === 'pdf') return 'pdfs';
+  return 'files';
+}
 
 const upload = multer({
-  storage,
-  limits: { fileSize: 40 * 1024 * 1024 }, // 40 MB
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 40 * 1024 * 1024 },
 });
 
 assetsRouter.get('/', (req, res) => {
@@ -90,20 +85,38 @@ assetsRouter.post('/upload', upload.single('file'), (req, res) => {
     }
   }
 
+  const kind = inferKind(file.mimetype, file.originalname);
+  const subdir = targetSubdir(kind);
+  const ext = path.extname(file.originalname || '').slice(0, 12);
+  const safeStem =
+    path
+      .basename(file.originalname || 'file', ext)
+      .replace(/[^a-zA-Z0-9._-]/g, '-')
+      .replace(/-+/g, '-')
+      .slice(0, 56) || 'file';
+
+  const root = getUploadsRoot();
+  const destDir = path.join(root, subdir);
+  fs.mkdirSync(destDir, { recursive: true });
+
+  let candidate = `${safeStem}${ext}`;
+  if (fs.existsSync(path.join(destDir, candidate))) {
+    candidate = `${safeStem}-${crypto.randomBytes(2).toString('hex')}${ext}`;
+  }
+  const relPath = `${subdir}/${candidate}`;
+  fs.writeFileSync(path.join(destDir, candidate), file.buffer);
+
   const id = crypto.randomUUID();
   const now = nowIso();
-  const kind = inferKind(file.mimetype, file.originalname);
-  const displayName = path.basename(file.originalname, path.extname(file.originalname)) || file.originalname;
-
   db.prepare(
     `INSERT INTO assets (id, project_id, name, original_name, filename, mime_type, size, kind, tags_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     projectId,
-    displayName,
+    candidate,
     file.originalname,
-    file.filename,
+    relPath,
     file.mimetype,
     file.size,
     kind,
@@ -116,7 +129,7 @@ assetsRouter.post('/upload', upload.single('file'), (req, res) => {
 });
 
 assetsRouter.post('/import-url', async (req, res) => {
-  const { projectId, pdfUrl, name = 'Imported Paper', tags = [] } = req.body ?? {};
+  const { projectId, pdfUrl, name = 'paper', tags = [] } = req.body ?? {};
   if (!projectId || !pdfUrl || typeof pdfUrl !== 'string') {
     res.status(400).json({ error: 'projectId and pdfUrl are required' });
     return;
@@ -130,25 +143,36 @@ assetsRouter.post('/import-url', async (req, res) => {
     }
 
     const resp = await fetch(parsedUrl.toString(), {
-      headers: { 'User-Agent': 'ResHub/0.1 (mailto:research@reshub.local)' },
+      headers: { 'User-Agent': 'ResHub/0.2 (mailto:research@reshub.local)' },
     });
     if (!resp.ok) {
       res.status(502).json({ error: `Could not download PDF (${resp.status})` });
       return;
     }
 
-    const arrayBuf = await resp.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
+    const buffer = Buffer.from(await resp.arrayBuffer());
     if (buffer.length > 40 * 1024 * 1024) {
       res.status(413).json({ error: 'Remote PDF exceeds 40MB limit' });
       return;
     }
 
-    const safeStem = String(name)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 56) || 'paper';
-    const filename = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeStem}.pdf`;
-    fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+    const safeStem =
+      String(name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 56) || 'paper';
+
+    const root = getUploadsRoot();
+    const destDir = path.join(root, 'pdfs');
+    fs.mkdirSync(destDir, { recursive: true });
+
+    let candidate = `${safeStem}.pdf`;
+    if (fs.existsSync(path.join(destDir, candidate))) {
+      candidate = `${safeStem}-${crypto.randomBytes(2).toString('hex')}.pdf`;
+    }
+    const relPath = `pdfs/${candidate}`;
+    fs.writeFileSync(path.join(destDir, candidate), buffer);
 
     const id = crypto.randomUUID();
     const now = nowIso();
@@ -158,13 +182,13 @@ assetsRouter.post('/import-url', async (req, res) => {
     ).run(
       id,
       String(projectId),
-      String(name).slice(0, 120),
-      `${safeStem}.pdf`,
-      filename,
+      candidate,
+      candidate,
+      relPath,
       'application/pdf',
       buffer.length,
       'pdf',
-      JSON.stringify(Array.isArray(tags) ? tags : ['imported']),
+      JSON.stringify(Array.isArray(tags) ? tags : ['paper']),
       now
     );
 
@@ -196,7 +220,7 @@ assetsRouter.delete('/:id', (req, res) => {
     return;
   }
   db.prepare('DELETE FROM assets WHERE id = ?').run(req.params.id);
-  const filePath = path.join(UPLOADS_DIR, existing.filename);
+  const filePath = path.join(getUploadsRoot(), existing.filename);
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
   }

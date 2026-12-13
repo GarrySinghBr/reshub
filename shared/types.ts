@@ -4,6 +4,20 @@ export type CitationStyle = 'ieee' | 'apa' | 'plain';
 export type ReadingStatus = 'to-read' | 'reading' | 'annotated' | 'cited';
 export type ThemeMode = 'light' | 'dark';
 
+export interface WorkspaceEntry {
+  path: string;
+  name: string;
+  lastOpened: string;
+}
+
+export interface WorkspaceStatus {
+  connected: boolean;
+  activePath: string | null;
+  name: string | null;
+  recent: WorkspaceEntry[];
+  suggestedPath?: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -17,6 +31,7 @@ export interface DocumentRecord {
   id: string;
   projectId: string;
   title: string;
+  filePath?: string;
   mode: EditorMode;
   proseContent: string; // HTML / TipTap content
   latexContent: string; // Raw LaTeX source

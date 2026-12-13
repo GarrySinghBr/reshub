@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -37,6 +37,11 @@ function buildAppMenu(): void {
     {
       label: 'File',
       submenu: [
+        {
+          label: 'Switch Research Folder…',
+          accelerator: 'CmdOrCtrl+Shift+O',
+          click: () => sendMenuAction('switch-folder'),
+        },
         {
           label: 'New Research Project...',
           accelerator: 'CmdOrCtrl+Shift+N',
@@ -188,8 +193,21 @@ async function createWindow(url: string): Promise<void> {
   await mainWindow.loadURL(url);
 }
 
-ipcMain.handle('reshub:open-data-folder', async () => {
-  const dataDir = process.env.RESHUB_DATA_DIR || path.join(app.getPath('userData'), 'data');
+ipcMain.handle('reshub:pick-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow ?? undefined as unknown as BrowserWindow, {
+    title: 'Connect Research Folder',
+    buttonLabel: 'Connect Folder',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('reshub:open-data-folder', async (_event, targetPath?: string) => {
+  const dataDir =
+    (typeof targetPath === 'string' && targetPath.trim()) ||
+    process.env.RESHUB_DATA_DIR ||
+    path.join(app.getPath('userData'), 'data');
   await shell.openPath(dataDir);
   return dataDir;
 });
