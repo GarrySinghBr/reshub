@@ -94,13 +94,6 @@ export function CommandPalette({
       run: () => onSelectSection('vault'),
     },
     {
-      id: 'nav:notes',
-      group: 'Navigation',
-      label: 'Open Scratchpad Notes',
-      icon: <StickyNote className="w-3.5 h-3.5" />,
-      run: () => onSelectSection('notes'),
-    },
-    {
       id: 'mode:prose',
       group: 'Editor Mode',
       label: 'Switch to Prose Writing Mode',

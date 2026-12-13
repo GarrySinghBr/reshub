@@ -7,12 +7,13 @@ import {
   PanelLeft,
   PanelRight,
 } from 'lucide-react';
-import type { DocumentRecord, EditorMode } from '@shared/types';
+import type { Asset, DocumentRecord, EditorMode } from '@shared/types';
 import type { WorkspaceSection } from './Sidebar';
 
 interface TopBarProps {
   activeSection: WorkspaceSection;
   activeDocument: DocumentRecord | null;
+  activeAsset: Asset | null;
   onChangeTitle: (title: string) => void;
   onChangeMode: (mode: EditorMode) => void;
   saveState: 'saved' | 'saving' | 'idle';
@@ -29,14 +30,15 @@ interface TopBarProps {
 
 const SECTION_LABELS: Record<WorkspaceSection, string> = {
   editor: 'Editor',
+  asset: 'File',
   library: 'references.bib',
   vault: 'Vault',
-  notes: 'Scratchpad',
 };
 
 export function TopBar({
   activeSection,
   activeDocument,
+  activeAsset,
   onChangeTitle,
   onChangeMode,
   saveState,
@@ -91,6 +93,16 @@ export function TopBar({
               className="bg-transparent text-[13px] font-medium text-[var(--text-primary)] focus:outline-none focus:bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md truncate max-w-[220px] md:max-w-[300px]"
               aria-label="Document title"
             />
+          </div>
+        ) : activeSection === 'asset' && activeAsset ? (
+          <div className="flex items-center gap-1.5 min-w-0 text-xs">
+            <span className="text-[var(--text-muted)] hidden sm:inline">
+              {activeAsset.kind === 'pdf' ? 'pdfs' : 'figures'}
+            </span>
+            <span className="text-[var(--text-muted)] opacity-50 hidden sm:inline">/</span>
+            <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
+              {activeAsset.name}
+            </span>
           </div>
         ) : (
           <span className="text-[13px] font-medium text-[var(--text-primary)]">

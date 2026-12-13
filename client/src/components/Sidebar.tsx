@@ -9,14 +9,13 @@ import {
   Moon,
   Plus,
   Search,
-  StickyNote,
   Sun,
   Trash2,
 } from 'lucide-react';
 import type { Asset, DocumentRecord, ThemeMode, WorkspaceStatus } from '@shared/types';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '@/lib/templates';
 
-export type WorkspaceSection = 'editor' | 'library' | 'vault' | 'notes';
+export type WorkspaceSection = 'editor' | 'asset' | 'library' | 'vault';
 
 interface SidebarProps {
   workspace: WorkspaceStatus;
@@ -27,11 +26,11 @@ interface SidebarProps {
   onCreateDocument: (template: DocumentTemplate) => void;
   onDeleteDocument: (docId: string) => void;
   assets: Asset[];
-  onOpenPdf: (asset: Asset) => void;
-  onInsertFigure: (asset: Asset) => void;
+  activeAssetId: string | null;
+  onSelectAsset: (asset: Asset) => void;
   activeSection: WorkspaceSection;
   onSelectSection: (section: WorkspaceSection) => void;
-  counts: { references: number; assets: number; notes: number };
+  counts: { references: number; assets: number };
   theme: ThemeMode;
   onToggleTheme: () => void;
   onOpenCommandPalette: () => void;
@@ -40,7 +39,7 @@ interface SidebarProps {
 function shortenPath(p: string | null): string {
   if (!p) return 'Local folder';
   const homeMatch = p.replace(/^\/Users\/[^/]+/, '~');
-  return homeMatch.length > 26 ? `…${homeMatch.slice(-24)}` : homeMatch;
+  return homeMatch.length > 24 ? `…${homeMatch.slice(-22)}` : homeMatch;
 }
 
 export function Sidebar({
@@ -52,8 +51,8 @@ export function Sidebar({
   onCreateDocument,
   onDeleteDocument,
   assets,
-  onOpenPdf,
-  onInsertFigure,
+  activeAssetId,
+  onSelectAsset,
   activeSection,
   onSelectSection,
   counts,
@@ -84,15 +83,18 @@ export function Sidebar({
           onSelectDocument(doc.id);
           onSelectSection('editor');
         }}
-        className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-colors ${
+        className={`group relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-colors ${
           isActive
-            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-[var(--border-subtle)]'
             : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
         }`}
       >
+        {isActive && (
+          <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]" />
+        )}
         <span className="flex items-center gap-2 min-w-0">
           {doc.mode === 'prose' ? (
-            <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
+            <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
           ) : (
             <FileCode2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
           )}
@@ -113,38 +115,38 @@ export function Sidebar({
   }
 
   return (
-    <aside className="no-print w-[236px] shrink-0 h-full flex flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] select-none">
-      {/* Top Workspace Folder Strip */}
+    <aside className="no-print w-[240px] shrink-0 h-full flex flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] select-none">
+      {/* Aligned 44px Top Header matching TopBar height seamlessly */}
       <div
-        className={`desktop-drag px-3 pb-2.5 border-b border-[var(--border-subtle)] space-y-2 ${
-          isMacDesktop ? 'pt-9' : 'pt-3'
+        className={`desktop-drag h-11 shrink-0 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-1.5 ${
+          isMacDesktop ? 'pl-[76px]' : ''
         }`}
       >
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {!isMacDesktop && (
             <span className="w-5 h-5 rounded-md bg-[var(--primary-btn)] text-[var(--primary-btn-text)] flex items-center justify-center text-[10px] font-semibold tracking-tighter shrink-0">
               RH
             </span>
-            <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)] truncate">
-              {workspace.name || 'ResHub'}
-            </span>
-          </div>
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              onClick={onSwitchFolder}
-              className="px-1.5 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-              title="Switch connected research folder"
-            >
-              Switch
-            </button>
-            <button
-              onClick={onOpenCommandPalette}
-              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-              title="Command Palette (⌘K)"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          )}
+          <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)] truncate">
+            {workspace.name || 'ResHub'}
+          </span>
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            onClick={onSwitchFolder}
+            className="px-1.5 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+            title="Switch connected research folder"
+          >
+            Switch
+          </button>
+          <button
+            onClick={onOpenCommandPalette}
+            className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+            title="Command Palette (⌘K)"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
@@ -236,38 +238,43 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* figures/ & pdfs/ quick tree */}
+        {/* files/ (figures & pdfs) */}
         <div>
           <div className="flex items-center justify-between px-2 mb-1">
             <span className="text-[11px] font-medium text-[var(--text-muted)]">files/</span>
             <button
               onClick={() => onSelectSection('vault')}
               className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-              title="Manage Vault files"
+              title="Upload files to Vault"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
           </div>
           <div className="space-y-0.5">
-            {assets.slice(0, 6).map((asset) => (
-              <button
-                key={asset.id}
-                onClick={() => {
-                  if (asset.kind === 'pdf') onOpenPdf(asset);
-                  else if (asset.kind === 'image') onInsertFigure(asset);
-                  else onSelectSection('vault');
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors text-left"
-                title={asset.kind === 'pdf' ? 'Open in PDF Split Reader' : asset.kind === 'image' ? 'Insert figure into document' : asset.name}
-              >
-                {asset.kind === 'image' ? (
-                  <ImageIcon className="w-3 h-3 shrink-0" />
-                ) : (
-                  <FileText className="w-3 h-3 shrink-0" />
-                )}
-                <span className="truncate">{asset.name}</span>
-              </button>
-            ))}
+            {assets.slice(0, 8).map((asset) => {
+              const isSelected = activeSection === 'asset' && activeAssetId === asset.id;
+              return (
+                <button
+                  key={asset.id}
+                  onClick={() => onSelectAsset(asset)}
+                  className={`relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] transition-colors text-left ${
+                    isSelected
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-[var(--border-subtle)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  {isSelected && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]" />
+                  )}
+                  {asset.kind === 'image' ? (
+                    <ImageIcon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
+                  ) : (
+                    <FileText className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
+                  )}
+                  <span className="truncate">{asset.name}</span>
+                </button>
+              );
+            })}
             {assets.length === 0 && (
               <button
                 onClick={() => onSelectSection('vault')}
@@ -280,16 +287,19 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Quiet Bottom Workspace Switchers */}
+      {/* Quiet Bottom Switchers — Library & Vault only (no redundant Scratchpad!) */}
       <div className="px-2 py-2 border-t border-[var(--border-subtle)] space-y-0.5 text-[12.5px]">
         <button
           onClick={() => onSelectSection('library')}
-          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
+          className={`relative w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
             activeSection === 'library'
-              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium ring-1 ring-[var(--border-subtle)]'
               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
           }`}
         >
+          {activeSection === 'library' && (
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]" />
+          )}
           <span className="flex items-center gap-2">
             <BookOpen className={`w-3.5 h-3.5 ${activeSection === 'library' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
             <span>Library &amp; Discover</span>
@@ -299,32 +309,20 @@ export function Sidebar({
 
         <button
           onClick={() => onSelectSection('vault')}
-          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
+          className={`relative w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
             activeSection === 'vault'
-              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium ring-1 ring-[var(--border-subtle)]'
               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
           }`}
         >
+          {activeSection === 'vault' && (
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]" />
+          )}
           <span className="flex items-center gap-2">
             <FolderArchive className={`w-3.5 h-3.5 ${activeSection === 'vault' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
             <span>Vault</span>
           </span>
           {counts.assets > 0 && <span className="text-[11px] text-[var(--text-muted)]">{counts.assets}</span>}
-        </button>
-
-        <button
-          onClick={() => onSelectSection('notes')}
-          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
-            activeSection === 'notes'
-              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <StickyNote className={`w-3.5 h-3.5 ${activeSection === 'notes' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`} />
-            <span>Scratchpad</span>
-          </span>
-          {counts.notes > 0 && <span className="text-[11px] text-[var(--text-muted)]">{counts.notes}</span>}
         </button>
       </div>
 

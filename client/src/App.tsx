@@ -22,6 +22,8 @@ import type { ProseEditorHandle } from '@/components/ProseEditor';
 import type { LatexEditorHandle } from '@/components/LatexEditor';
 import type { RelatedSeed } from '@/components/PaperDiscovery';
 import { PdfSplitPane } from '@/components/PdfSplitPane';
+import { AssetPreviewPane } from '@/components/AssetPreviewPane';
+import { SplitPane } from '@/components/SplitPane';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ExportModal } from '@/components/ExportModal';
 import { ConnectFolderScreen } from '@/components/ConnectFolderScreen';
@@ -41,9 +43,6 @@ const UnifiedLibrary = lazy(() =>
 );
 const ResearchVault = lazy(() =>
   import('@/components/ResearchVault').then((m) => ({ default: m.ResearchVault }))
-);
-const ResearchNotes = lazy(() =>
-  import('@/components/ResearchNotes').then((m) => ({ default: m.ResearchNotes }))
 );
 
 function ViewFallback() {
@@ -76,6 +75,7 @@ export default function App() {
   const [zenMode, setZenMode] = useState(false);
   const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
   const [activePdfId, setActivePdfId] = useState<string | null>(null);
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -345,6 +345,12 @@ export default function App() {
     setActiveSection('editor');
   }
 
+  function handleSelectAssetFromTree(asset: Asset) {
+    setSelectedAssetId(asset.id);
+    if (asset.kind === 'pdf') setActivePdfId(asset.id);
+    setActiveSection('asset');
+  }
+
   function handleInsertFigure(asset: Asset) {
     if (!activeDocument) return;
     setActiveSection('editor');
@@ -438,6 +444,7 @@ export default function App() {
 
   const showSidebar = sidebarOpen && !zenMode;
   const showInspector = inspectorOpen && !zenMode && activeSection === 'editor' && Boolean(activeDocument);
+  const selectedAsset = assets.find((a) => a.id === selectedAssetId) ?? null;
 
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -458,11 +465,11 @@ export default function App() {
           onCreateDocument={handleCreateDocument}
           onDeleteDocument={handleDeleteDocument}
           assets={assets}
-          onOpenPdf={handleOpenPdfSplit}
-          onInsertFigure={handleInsertFigure}
+          activeAssetId={selectedAssetId}
+          onSelectAsset={handleSelectAssetFromTree}
           activeSection={activeSection}
           onSelectSection={setActiveSection}
-          counts={{ references: references.length, assets: assets.length, notes: notes.length }}
+          counts={{ references: references.length, assets: assets.length }}
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           onOpenCommandPalette={() => setCommandOpen(true)}
@@ -473,6 +480,7 @@ export default function App() {
         <TopBar
           activeSection={activeSection}
           activeDocument={activeDocument}
+          activeAsset={selectedAsset}
           onChangeTitle={(title) => activeDocument && scheduleDocumentPatch(activeDocument.id, { title })}
           onChangeMode={handleChangeMode}
           saveState={saveState}
@@ -508,21 +516,104 @@ export default function App() {
         />
 
         <main className="flex-1 min-h-0 flex overflow-hidden">
-          {activeSection === 'editor' && pdfSplitOpen && (
-            <PdfSplitPane
-              pdfs={assets.filter((a) => a.kind === 'pdf')}
-              activePdf={assets.find((a) => a.id === activePdfId && a.kind === 'pdf') ?? assets.find((a) => a.kind === 'pdf') ?? null}
-              onSelectPdf={(pdf) => setActivePdfId(pdf.id)}
-              onUploadPdf={async (file) => {
-                if (!activeProjectId) return;
-                const uploaded = await api.assets.upload(activeProjectId, file, ['pdf']);
-                await refreshAssets(activeProjectId);
-                setActivePdfId(uploaded.id);
-              }}
-              onClose={() => setPdfSplitOpen(false)}
-            />
-          )}
-
+          {activeSection === 'editor' && pdfSplitOpen ? (
+            <div className="flex-1 min-w-0 h-full overflow-hidden">
+              <SplitPane
+                initialRatio={46}
+                minRatio={28}
+                maxRatio={68}
+                left={
+                  <PdfSplitPane
+                    pdfs={assets.filter((a) => a.kind === 'pdf')}
+                    activePdf={
+                      assets.find((a) => a.id === activePdfId && a.kind === 'pdf') ??
+                      assets.find((a) => a.kind === 'pdf') ??
+                      null
+                    }
+                    onSelectPdf={(pdf) => setActivePdfId(pdf.id)}
+                    onUploadPdf={async (file) => {
+                      if (!activeProjectId) return;
+                      const uploaded = await api.assets.upload(activeProjectId, file, ['pdf']);
+                      await refreshAssets(activeProjectId);
+                      setActivePdfId(uploaded.id);
+                    }}
+                    onExpandFull={(pdf) => {
+                      setPdfSplitOpen(false);
+                      handleSelectAssetFromTree(pdf);
+                    }}
+                    onClose={() => setPdfSplitOpen(false)}
+                  />
+                }
+                right={
+                  <div className="h-full overflow-hidden">
+                    <Suspense fallback={<ViewFallback />}>
+                      {activeDocument ? (
+                        activeDocument.mode === 'prose' ? (
+                          <ProseEditor
+                            ref={proseEditorRef}
+                            documentId={activeDocument.id}
+                            content={activeDocument.proseContent}
+                            onChange={(proseContent) =>
+                              scheduleDocumentPatch(activeDocument.id, {
+                                proseContent,
+                                wordCount: countWords(proseContent),
+                              })
+                            }
+                            onConvertToLatex={() => {
+                              const latexContent = convertProseHtmlToLatex(
+                                activeDocument.proseContent,
+                                activeDocument.title
+                              );
+                              scheduleDocumentPatch(activeDocument.id, {
+                                latexContent,
+                                mode: 'visual-latex',
+                                wordCount: countWords(latexContent),
+                              });
+                            }}
+                            onFindRelatedFromSelection={handleTriggerDraftDiscovery}
+                          />
+                        ) : activeDocument.mode === 'latex' ? (
+                          <LatexEditor
+                            ref={latexEditorRef}
+                            documentId={activeDocument.id}
+                            value={activeDocument.latexContent}
+                            onChange={(latexContent) =>
+                              scheduleDocumentPatch(activeDocument.id, {
+                                latexContent,
+                                wordCount: countWords(latexContent),
+                              })
+                            }
+                            references={references}
+                            assets={assets}
+                            layout={activeDocument.layout}
+                            citationStyle={activeDocument.citationStyle}
+                            onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
+                            onFindRelatedFromText={handleTriggerDraftDiscovery}
+                          />
+                        ) : (
+                          <VisualLatexEditor
+                            documentId={activeDocument.id}
+                            latex={activeDocument.latexContent}
+                            onChangeLatex={(latexContent) =>
+                              scheduleDocumentPatch(activeDocument.id, {
+                                latexContent,
+                                wordCount: countWords(latexContent),
+                              })
+                            }
+                            references={references}
+                            assets={assets}
+                            layout={activeDocument.layout}
+                            citationStyle={activeDocument.citationStyle}
+                            onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
+                          />
+                        )
+                      ) : null}
+                    </Suspense>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
           <div className="flex-1 min-w-0 h-full overflow-hidden">
             <Suspense fallback={<ViewFallback />}>
             {activeSection === 'editor' && activeDocument ? (
@@ -585,6 +676,12 @@ export default function App() {
                   onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
                 />
               )
+            ) : activeSection === 'asset' && selectedAsset ? (
+              <AssetPreviewPane
+                asset={selectedAsset}
+                onSplitWithPaper={handleOpenPdfSplit}
+                onInsertFigure={handleInsertFigure}
+              />
             ) : activeSection === 'library' && activeProjectId ? (
               <UnifiedLibrary
                 projectId={activeProjectId}
@@ -619,16 +716,10 @@ export default function App() {
                 onInsertFigure={handleInsertFigure}
                 onOpenPdfSplit={handleOpenPdfSplit}
               />
-            ) : activeSection === 'notes' && activeProjectId ? (
-              <ResearchNotes
-                projectId={activeProjectId}
-                notes={notes}
-                references={references}
-                onRefresh={() => refreshNotes(activeProjectId)}
-              />
             ) : null}
             </Suspense>
           </div>
+          )}
 
           {showInspector && activeDocument && (
             <Inspector
