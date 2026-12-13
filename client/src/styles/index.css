@@ -196,6 +196,178 @@ body,
   margin: 1.75rem 0;
 }
 
+/* Academic LaTeX preview typography */
+.paper-body .paper-h2 {
+  font-size: 1.18rem;
+  font-weight: 600;
+  margin-top: 1.4rem;
+  margin-bottom: 0.55rem;
+  break-after: avoid;
+}
+
+.paper-body .paper-h3 {
+  font-size: 1.04rem;
+  font-weight: 600;
+  margin-top: 1.1rem;
+  margin-bottom: 0.4rem;
+  break-after: avoid;
+}
+
+.paper-body .paper-h4 {
+  font-size: 0.96rem;
+  font-weight: 600;
+  font-style: italic;
+  margin-top: 0.9rem;
+  margin-bottom: 0.3rem;
+}
+
+.paper-body .paper-p {
+  margin-bottom: 0.78rem;
+  line-height: 1.72;
+  text-align: justify;
+  hyphens: auto;
+}
+
+.paper-body .paper-equation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.05rem 0;
+  padding: 0.45rem 0.25rem;
+  overflow-x: auto;
+  break-inside: avoid;
+}
+
+.paper-body .paper-eq-body {
+  flex: 1;
+  text-align: center;
+}
+
+.paper-body .paper-eq-num {
+  font-size: 0.85em;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.paper-body .paper-theorem {
+  margin: 1rem 0;
+  padding: 0.75rem 0.95rem;
+  border-left: 2.5px solid currentColor;
+  background: rgba(128, 128, 128, 0.06);
+  border-radius: 0 8px 8px 0;
+  line-height: 1.65;
+  break-inside: avoid;
+}
+
+.paper-body .paper-proof {
+  margin: 0.85rem 0;
+  line-height: 1.68;
+  overflow: hidden;
+}
+
+.paper-body .paper-figure {
+  margin: 1.25rem 0;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.paper-body .paper-fig-placeholder {
+  border: 1px dashed rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+  padding: 1.5rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.paper-body .paper-figcaption {
+  margin-top: 0.55rem;
+  font-size: 0.86em;
+  opacity: 0.82;
+  line-height: 1.5;
+}
+
+.paper-body .paper-table-wrap {
+  margin: 1.25rem 0;
+  break-inside: avoid;
+}
+
+.paper-body .paper-table-caption {
+  text-align: center;
+  font-size: 0.88em;
+  margin-bottom: 0.5rem;
+}
+
+.paper-body .paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  font-size: 0.9em;
+}
+
+.paper-body .paper-th {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+  font-weight: 600;
+}
+
+.paper-body .paper-td {
+  padding: 0.4rem 0.6rem;
+}
+
+.paper-body .paper-list {
+  margin: 0.65rem 0 0.9rem;
+  padding-left: 1.4rem;
+  line-height: 1.68;
+}
+
+.paper-body .paper-itemize {
+  list-style-type: disc;
+}
+
+.paper-body .paper-enumerate {
+  list-style-type: decimal;
+}
+
+.paper-body .paper-quote {
+  border-left: 2px solid rgba(128, 128, 128, 0.4);
+  padding-left: 0.9rem;
+  margin: 0.9rem 0;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.paper-body .paper-pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: rgba(128, 128, 128, 0.08);
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 0.9rem 0;
+}
+
+.paper-body .paper-code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: rgba(128, 128, 128, 0.12);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+}
+
+.paper-body .paper-cite {
+  color: #3b5bdb;
+  font-weight: 500;
+}
+
+.paper-body .paper-ref-list {
+  list-style: none;
+  padding-left: 0;
+  line-height: 1.58;
+}
+
 /* Academic paper print rules */
 @media print {
   body {

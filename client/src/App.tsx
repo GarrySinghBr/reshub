@@ -16,6 +16,7 @@ import { TopBar } from '@/components/TopBar';
 import { Inspector } from '@/components/Inspector';
 import { NewProjectModal } from '@/components/NewProjectModal';
 import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
+import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -52,6 +53,7 @@ export default function App() {
 
   const saveTimerRef = useRef<number | null>(null);
   const proseEditorRef = useRef<ProseEditorHandle | null>(null);
+  const latexEditorRef = useRef<LatexEditorHandle | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -286,6 +288,23 @@ export default function App() {
                     });
                   }}
                 />
+              ) : activeDocument.mode === 'latex' ? (
+                <LatexEditor
+                  ref={latexEditorRef}
+                  documentId={activeDocument.id}
+                  value={activeDocument.latexContent}
+                  onChange={(latexContent) =>
+                    scheduleDocumentPatch(activeDocument.id, {
+                      latexContent,
+                      wordCount: countWords(latexContent),
+                    })
+                  }
+                  references={references}
+                  assets={assets}
+                  layout={activeDocument.layout}
+                  citationStyle={activeDocument.citationStyle}
+                  onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
+                />
               ) : (
                 <div className="h-full overflow-y-auto flex items-center justify-center p-8">
                   <div className="max-w-lg text-center space-y-2">
@@ -296,7 +315,7 @@ export default function App() {
                       {activeDocument.title}
                     </h2>
                     <p className="text-sm text-[var(--text-secondary)]">
-                      LaTeX source editor and Visual LaTeX builder are coming in the next commits.
+                      Visual LaTeX builder mode is coming in the very next commit.
                     </p>
                   </div>
                 </div>
