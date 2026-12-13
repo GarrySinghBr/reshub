@@ -19,27 +19,28 @@ This creates `release/ResHub-0.1.0-arm64.dmg` and `release/mac-arm64/ResHub.app`
 
 ## Get started
 
-### Writing
-
-Open any document and switch between three modes from the top bar:
-
-- **Prose** for notes, outlines, and normal drafting
-- **Visual LaTeX** for adding equations, tables, figures, and theorems without memorizing LaTeX syntax
-- **LaTeX** for editing raw `.tex` side by side with a live KaTeX preview
-
-### Finding papers
-
-Use **Discover Papers** to search OpenAlex and arXiv, explore citing or related papers from anything in your library, or pull suggestions straight from your current draft. No API keys or accounts required.
-
-### References & files
-
-Import papers via BibTeX, DOI, or arXiv ID, store PDFs and figures locally in the **Research Vault**, and open any PDF side by side while writing.
-
-When running the desktop app, your local database and files live in:
+On first launch, connect any folder on your machine (for example `~/Documents/Research`). ResHub stores everything as plain files you own:
 
 ```text
-~/Library/Application Support/ResHub/data
+YourFolder/
+├── papers/          # .tex manuscripts
+├── notes/           # .md drafts and experiment logs
+├── figures/         # plots and diagrams
+├── pdfs/            # reference PDFs
+└── references.bib   # synced automatically with your library
 ```
+
+### Writing
+
+Open any file from the sidebar and switch between three modes:
+
+- **Prose** for notes, outlines, and normal drafting (select text for inline formatting)
+- **Write** for building LaTeX papers visually—type `/` to add equations, tables, figures, or theorems without memorizing syntax
+- **LaTeX** for raw `.tex` editing with `\cite{}` and `\ref{}` autocomplete next to a live KaTeX preview
+
+### Library & discovery
+
+Open **Library & Discover** to manage your `references.bib`, import by BibTeX, DOI, or arXiv ID, search OpenAlex and arXiv, explore related or citing papers, or pull suggestions straight from your current draft. No API keys required.
 
 ## Shortcuts
 
@@ -47,7 +48,7 @@ When running the desktop app, your local database and files live in:
 | --- | --- |
 | `⌘K` | Command palette |
 | `⌘\` | Zen focus mode |
-| `⌘⇧N` | New project |
+| `⌘⇧O` | Switch research folder |
 | `⌘E` | Export (`.tex`, `.bib`, `.md`, PDF) |
 | `⌘⇧L` | Toggle light / dark theme |
 
