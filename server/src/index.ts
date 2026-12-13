@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
 import { initSchema, UPLOADS_DIR } from './db.js';
+import { seedDefaultWorkspaceIfEmpty } from './seed.js';
 import { projectsRouter } from './routes/projects.js';
 import { documentsRouter } from './routes/documents.js';
 import { referencesRouter } from './routes/references.js';
@@ -11,6 +12,7 @@ import { notesRouter } from './routes/notes.js';
 import { snapshotsRouter } from './routes/snapshots.js';
 
 initSchema();
+seedDefaultWorkspaceIfEmpty();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;

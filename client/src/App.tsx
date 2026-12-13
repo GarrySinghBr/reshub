@@ -63,7 +63,15 @@ export default function App() {
   const [discoverSeed, setDiscoverSeed] = useState<RelatedSeed | null>(null);
   const [discoverDraftText, setDiscoverDraftText] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
 
   const saveTimerRef = useRef<number | null>(null);
   const proseEditorRef = useRef<ProseEditorHandle | null>(null);
@@ -307,6 +315,7 @@ export default function App() {
     const saved = await api.assets.importFromUrl(activeProjectId, pdfUrl, title, ['paper']);
     await refreshAssets(activeProjectId);
     setActivePdfId(saved.id);
+    showToast(`Saved PDF to Vault: ${saved.name}`);
   }
 
   async function handleCreateSnapshot(label: string) {
@@ -319,11 +328,13 @@ export default function App() {
     });
     await api.snapshots.create(activeDocument.id, label);
     await refreshSnapshots(activeDocument.id);
+    showToast(`Saved snapshot "${label}"`);
   }
 
   async function handleRestoreSnapshot(snapshotId: string) {
     const restored = await api.snapshots.restore(snapshotId);
     setDocuments((prev) => prev.map((d) => (d.id === restored.id ? restored : d)));
+    showToast('Restored document snapshot');
   }
 
   function handleChangeMode(mode: EditorMode) {
@@ -593,6 +604,12 @@ export default function App() {
         document={activeDocument}
         references={references}
       />
+
+      {toast && (
+        <div className="no-print fixed bottom-5 right-5 z-50 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] shadow-[var(--shadow-float)]">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
