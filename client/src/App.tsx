@@ -209,11 +209,17 @@ export default function App() {
     }, 450);
   }, []);
 
-  async function handleCreateProject(data: { name: string; description: string; color: string }) {
+  async function handleCreateProject(data: {
+    name: string;
+    description: string;
+    color: string;
+    template: string;
+  }) {
     const created = await api.projects.create(data);
     setProjects((prev) => [created, ...prev]);
     setActiveProjectId(created.id);
     setActiveSection('editor');
+    showToast(`Created "${created.name}" with starter templates`);
   }
 
   async function handleDeleteProject(projectId: string) {

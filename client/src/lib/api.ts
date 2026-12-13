@@ -33,7 +33,7 @@ export const api = {
 
   projects: {
     list: () => request<Project[]>('/api/projects'),
-    create: (data: { name: string; description?: string; color?: string }) =>
+    create: (data: { name: string; description?: string; color?: string; template?: string }) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Pick<Project, 'name' | 'description' | 'color'>>) =>
       request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { db, nowIso } from '../db.js';
+import { seedProjectFromTemplate, type ProjectTemplateId } from '../seed.js';
 import type { Project } from '../../../shared/types.js';
 
 export const projectsRouter = Router();
@@ -33,7 +34,7 @@ projectsRouter.get('/', (_req, res) => {
 });
 
 projectsRouter.post('/', (req, res) => {
-  const { name, description = '', color = '#B85D3B' } = req.body ?? {};
+  const { name, description = '', color = '#748FFC', template = 'paper-kit' } = req.body ?? {};
   if (!name || typeof name !== 'string' || !name.trim()) {
     res.status(400).json({ error: 'Project name is required' });
     return;
@@ -43,6 +44,10 @@ projectsRouter.post('/', (req, res) => {
   db.prepare(
     'INSERT INTO projects (id, name, description, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
   ).run(id, name.trim(), String(description).trim(), String(color), now, now);
+
+  const validTemplates: ProjectTemplateId[] = ['paper-kit', 'lit-review-kit', 'experiment-kit', 'blank'];
+  const chosenTemplate: ProjectTemplateId = validTemplates.includes(template) ? template : 'paper-kit';
+  seedProjectFromTemplate(id, name.trim(), chosenTemplate);
 
   const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRow;
   res.status(201).json(mapProject(row));
