@@ -12,12 +12,14 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { Asset } from '@shared/types';
+import type { Asset, DocumentRecord } from '@shared/types';
 import { api } from '@/lib/api';
+import { isPaperDocument } from '@/lib/outline';
 
 interface ResearchVaultProps {
   projectId: string;
   assets: Asset[];
+  documents: DocumentRecord[];
   onRefresh: () => Promise<void>;
   onInsertFigure: (asset: Asset) => void;
   onOpenPdfSplit: (asset: Asset) => void;
@@ -32,21 +34,26 @@ function formatBytes(bytes: number): string {
 export function ResearchVault({
   projectId,
   assets,
+  documents,
   onRefresh,
   onInsertFigure,
   onOpenPdfSplit,
 }: ResearchVaultProps) {
   const [filter, setFilter] = useState<'all' | Asset['kind']>('all');
+  const [paperFilter, setPaperFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const paperDocs = documents.filter((d) => isPaperDocument(d));
   const totalBytes = assets.reduce((sum, a) => sum + a.size, 0);
 
   const filtered = assets.filter((a) => {
     if (filter !== 'all' && a.kind !== filter) return false;
+    if (paperFilter === 'shared' && a.documentId) return false;
+    if (paperFilter !== 'all' && paperFilter !== 'shared' && a.documentId !== paperFilter) return false;
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return a.name.toLowerCase().includes(q) || a.originalName.toLowerCase().includes(q);
@@ -57,8 +64,10 @@ export function ResearchVault({
     setUploading(true);
     setError('');
     try {
+      const targetDocId =
+        paperFilter !== 'all' && paperFilter !== 'shared' ? paperFilter : null;
       for (const file of Array.from(files)) {
-        await api.assets.upload(projectId, file);
+        await api.assets.upload(projectId, file, [], targetDocId);
       }
       await onRefresh();
     } catch (err) {
@@ -66,6 +75,11 @@ export function ResearchVault({
     } finally {
       setUploading(false);
     }
+  }
+
+  async function handleAssignPaper(assetId: string, documentId: string | null) {
+    await api.assets.update(assetId, { documentId });
+    await onRefresh();
   }
 
   async function handleDelete(id: string) {
@@ -132,7 +146,7 @@ export function ResearchVault({
             Drop PDFs, PNG/SVG figures, or CSV/JSON datasets here
           </div>
           <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            Stored locally in <code className="font-mono-code">data/uploads/</code> · up to 40 MB per file
+            Stored cleanly inside your connected folder under <code className="font-mono-code">figures/</code> &amp; <code className="font-mono-code">pdfs/</code> · up to 40 MB per file
           </div>
         </div>
 
@@ -155,7 +169,22 @@ export function ResearchVault({
             />
           </div>
 
-          <div className="flex items-center gap-1 text-xs flex-wrap">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
+            <select
+              value={paperFilter}
+              onChange={(e) => setPaperFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
+              title="Filter by paper"
+            >
+              <option value="all">All papers &amp; shared</option>
+              <option value="shared">Shared Vault only</option>
+              {paperDocs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.filePath?.split('/').pop() || p.title}
+                </option>
+              ))}
+            </select>
+
             {([
               { id: 'all', label: 'All' },
               { id: 'pdf', label: 'PDFs' },
@@ -218,6 +247,25 @@ export function ResearchVault({
                       <span className="uppercase">{asset.kind}</span>
                       <span>{formatBytes(asset.size)}</span>
                     </div>
+                    {paperDocs.length > 0 && (
+                      <div className="mt-2">
+                        <select
+                          value={asset.documentId ?? ''}
+                          onChange={(e) =>
+                            handleAssignPaper(asset.id, e.target.value || null)
+                          }
+                          className="w-full px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] truncate"
+                          title="Assign file to a specific paper"
+                        >
+                          <option value="">Shared Vault (unassigned)</option>
+                          {paperDocs.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              Paper: {p.filePath?.split('/').pop() || p.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">

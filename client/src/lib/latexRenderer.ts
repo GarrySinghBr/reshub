@@ -165,6 +165,7 @@ export function renderLatexDocument(
   let sec1 = 0;
   let sec2 = 0;
   let sec3 = 0;
+  let outlineIdx = 0;
 
   function stash(html: string): string {
     const idx = placeholders.length;
@@ -406,7 +407,10 @@ export function renderLatexDocument(
       }
     }
     const tag = depth === 1 ? 'h2' : depth === 2 ? 'h3' : 'h4';
-    return stash(`<${tag} class="paper-h${depth}">${prefix}${renderInline(heading.trim())}</${tag}>`);
+    const currentOutlineIdx = outlineIdx++;
+    return stash(
+      `<${tag} class="paper-h${depth}" data-outline-idx="${currentOutlineIdx}">${prefix}${renderInline(heading.trim())}</${tag}>`
+    );
   });
 
   // Remove stray \label{} on sections
