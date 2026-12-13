@@ -176,7 +176,7 @@ export function ConnectFolderScreen({ status, onConnect }: ConnectFolderScreenPr
                 <span>Pre-load starter paper, chart &amp; quick-start guide if empty</span>
               </label>
 
-              {error && <p className="text-xs text-red-400">{error}</p>}
+              {error && <p className="text-xs text-red-400 break-words">{error}</p>}
 
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 font-mono-code text-[11px] text-[var(--text-muted)] space-y-0.5">
                 <div className="text-[var(--text-secondary)]">YourFolder/</div>
