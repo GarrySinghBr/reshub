@@ -23,6 +23,7 @@ import { SplitPane } from './SplitPane';
 export interface LatexEditorHandle {
   insertAtCursor: (snippet: string) => void;
   getSelectedText: () => string;
+  scrollToLine: (line: number) => void;
 }
 
 interface LatexEditorProps {
@@ -35,6 +36,7 @@ interface LatexEditorProps {
   citationStyle: CitationStyle;
   onChangeLayout: (layout: DocumentLayout) => void;
   onFindRelatedFromText?: (text: string) => void;
+  embedded?: boolean;
 }
 
 // Lightweight LaTeX stream tokenizer for crisp syntax highlighting
@@ -79,7 +81,18 @@ const LATEX_COMMANDS = [
 ];
 
 export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(function LatexEditor(
-  { documentId, value, onChange, references, assets, layout, citationStyle, onChangeLayout, onFindRelatedFromText },
+  {
+    documentId,
+    value,
+    onChange,
+    references,
+    assets,
+    layout,
+    citationStyle,
+    onChangeLayout,
+    onFindRelatedFromText,
+    embedded = false,
+  },
   ref
 ) {
   const editorHostRef = useRef<HTMLDivElement | null>(null);
@@ -236,7 +249,22 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
       const { from, to } = view.state.selection.main;
       return view.state.doc.sliceString(from, to).trim();
     },
+    scrollToLine(lineNumber: number) {
+      const view = viewRef.current;
+      if (!view) return;
+      const clamped = Math.max(1, Math.min(lineNumber, view.state.doc.lines));
+      const line = view.state.doc.line(clamped);
+      view.dispatch({
+        selection: { anchor: line.from },
+        effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+      });
+      view.focus();
+    },
   }));
+
+  if (embedded) {
+    return <div ref={editorHostRef} className="no-print h-full w-full overflow-auto bg-[var(--bg-canvas)]" />;
+  }
 
   return (
     <div className="h-full flex flex-col bg-[var(--bg-canvas)]">

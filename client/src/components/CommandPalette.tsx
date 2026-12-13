@@ -10,7 +10,6 @@ import {
   Moon,
   Search,
   Sparkles,
-  StickyNote,
 } from 'lucide-react';
 import type { Asset, DocumentRecord, EditorMode, Reference } from '@shared/types';
 import type { WorkspaceSection } from './Sidebar';
@@ -94,19 +93,9 @@ export function CommandPalette({
       run: () => onSelectSection('vault'),
     },
     {
-      id: 'mode:prose',
-      group: 'Editor Mode',
-      label: 'Switch to Prose Writing Mode',
-      icon: <FileText className="w-3.5 h-3.5" />,
-      run: () => {
-        onSelectSection('editor');
-        onSwitchMode('prose');
-      },
-    },
-    {
       id: 'mode:visual',
       group: 'Editor Mode',
-      label: 'Switch to Visual LaTeX Builder Mode',
+      label: 'Switch to Visual LaTeX Editor',
       icon: <Sparkles className="w-3.5 h-3.5" />,
       run: () => {
         onSelectSection('editor');
@@ -116,7 +105,7 @@ export function CommandPalette({
     {
       id: 'mode:latex',
       group: 'Editor Mode',
-      label: 'Switch to LaTeX Source Mode',
+      label: 'Switch to LaTeX Code Editor',
       icon: <FileCode2 className="w-3.5 h-3.5" />,
       run: () => {
         onSelectSection('editor');

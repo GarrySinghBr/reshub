@@ -24,18 +24,20 @@ export interface ProseEditorHandle {
   insertText: (text: string) => void;
   insertHtml: (html: string) => void;
   getSelectedText: () => string;
+  scrollToHeading: (index: number) => void;
 }
 
 interface ProseEditorProps {
   documentId: string;
   content: string;
   onChange: (html: string) => void;
-  onConvertToLatex: () => void;
+  onConvertToLatex?: () => void;
   onFindRelatedFromSelection?: (text: string) => void;
+  hideFloatingActions?: boolean;
 }
 
 export const ProseEditor = forwardRef<ProseEditorHandle, ProseEditorProps>(function ProseEditor(
-  { documentId, content, onChange, onConvertToLatex, onFindRelatedFromSelection },
+  { documentId, content, onChange, onConvertToLatex, onFindRelatedFromSelection, hideFloatingActions = false },
   ref
 ) {
   const editor = useEditor({
@@ -79,6 +81,15 @@ export const ProseEditor = forwardRef<ProseEditorHandle, ProseEditorProps>(funct
       if (!editor) return '';
       const { from, to } = editor.state.selection;
       return editor.state.doc.textBetween(from, to, ' ').trim();
+    },
+    scrollToHeading(index: number) {
+      const dom = editor?.view.dom;
+      if (!dom) return;
+      const headings = dom.querySelectorAll('h1, h2, h3');
+      const target = headings[index];
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     },
   }));
 
@@ -141,30 +152,34 @@ export const ProseEditor = forwardRef<ProseEditorHandle, ProseEditorProps>(funct
         <EditorContent editor={editor} />
       </div>
 
-      {/* Quiet Floating Quick Actions (Bottom-Right) */}
-      <div className="no-print fixed bottom-5 right-5 z-20 flex items-center gap-1.5">
-        {onFindRelatedFromSelection && (
-          <button
-            onClick={() => {
-              const { from, to } = editor.state.selection;
-              const sel = editor.state.doc.textBetween(from, to, ' ').trim();
-              onFindRelatedFromSelection(sel || editor.getText());
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shadow-[var(--shadow-soft)] transition-colors"
-            title="Find scholarly papers related to this note"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>Related Papers</span>
-          </button>
-        )}
-        <button
-          onClick={onConvertToLatex}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-[var(--shadow-soft)] transition-colors"
-        >
-          <span>To LaTeX</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-      </div>
+      {/* Quiet Floating Quick Actions (only when standalone, hidden in unified workspace) */}
+      {!hideFloatingActions && (
+        <div className="no-print fixed bottom-5 right-5 z-20 flex items-center gap-1.5">
+          {onFindRelatedFromSelection && (
+            <button
+              onClick={() => {
+                const { from, to } = editor.state.selection;
+                const sel = editor.state.doc.textBetween(from, to, ' ').trim();
+                onFindRelatedFromSelection(sel || editor.getText());
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shadow-[var(--shadow-soft)] transition-colors"
+              title="Find scholarly papers related to this note"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Related Papers</span>
+            </button>
+          )}
+          {onConvertToLatex && (
+            <button
+              onClick={onConvertToLatex}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] shadow-[var(--shadow-soft)] transition-colors"
+            >
+              <span>To LaTeX</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 });

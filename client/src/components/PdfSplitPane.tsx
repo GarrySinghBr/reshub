@@ -7,7 +7,8 @@ interface PdfSplitPaneProps {
   onSelectPdf: (asset: Asset) => void;
   onUploadPdf: (file: File) => Promise<void>;
   onExpandFull?: (asset: Asset) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  headerLeft?: React.ReactNode;
 }
 
 export function PdfSplitPane({
@@ -17,13 +18,15 @@ export function PdfSplitPane({
   onUploadPdf,
   onExpandFull,
   onClose,
+  headerLeft,
 }: PdfSplitPaneProps) {
   return (
     <div className="no-print h-full w-full flex flex-col bg-[var(--bg-sidebar)]">
-      {/* Slim Single-Line Header */}
-      <div className="h-9 shrink-0 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+      {/* Slim Single-Line Header matching Preview bar height */}
+      <div className="h-10 shrink-0 px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+          {headerLeft}
+          {!headerLeft && <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />}
           {pdfs.length > 0 ? (
             <select
               value={activePdf?.id ?? ''}
@@ -40,7 +43,7 @@ export function PdfSplitPane({
               ))}
             </select>
           ) : (
-            <span className="text-[var(--text-muted)]">PDF Reader</span>
+            <span className="text-[var(--text-muted)] text-[11px]">No PDFs yet</span>
           )}
         </div>
 
@@ -81,13 +84,15 @@ export function PdfSplitPane({
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
-            title="Close PDF Split"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+              title="Close PDF Split"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -1,30 +1,28 @@
+import { useEffect, useRef, useState } from 'react';
 import {
-  Columns2,
+  Clock,
   Download,
-  Loader2,
   Maximize2,
   Minimize2,
   PanelLeft,
-  PanelRight,
+  Plus,
 } from 'lucide-react';
-import type { Asset, DocumentRecord, EditorMode } from '@shared/types';
+import type { Asset, DocumentRecord, DocumentSnapshot } from '@shared/types';
 import type { WorkspaceSection } from './Sidebar';
 
 interface TopBarProps {
   activeSection: WorkspaceSection;
   activeDocument: DocumentRecord | null;
   activeAsset: Asset | null;
+  snapshots: DocumentSnapshot[];
+  onCreateSnapshot: (label: string) => void;
+  onRestoreSnapshot: (snapshotId: string) => void;
   onChangeTitle: (title: string) => void;
-  onChangeMode: (mode: EditorMode) => void;
-  saveState: 'saved' | 'saving' | 'idle';
+  needsTrafficLightInset: boolean;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  inspectorOpen: boolean;
-  onToggleInspector: () => void;
   zenMode: boolean;
   onToggleZen: () => void;
-  pdfSplitOpen: boolean;
-  onTogglePdfSplit: () => void;
   onOpenExport: () => void;
 }
 
@@ -39,26 +37,32 @@ export function TopBar({
   activeSection,
   activeDocument,
   activeAsset,
+  snapshots,
+  onCreateSnapshot,
+  onRestoreSnapshot,
   onChangeTitle,
-  onChangeMode,
-  saveState,
+  needsTrafficLightInset,
   sidebarOpen,
   onToggleSidebar,
-  inspectorOpen,
-  onToggleInspector,
   zenMode,
   onToggleZen,
-  pdfSplitOpen,
-  onTogglePdfSplit,
   onOpenExport,
 }: TopBarProps) {
-  const isMacDesktop = typeof window !== 'undefined' && window.reshubDesktop?.platform === 'darwin';
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [snapshotLabel, setSnapshotLabel] = useState('');
+  const historyRef = useRef<HTMLDivElement | null>(null);
 
-  const modes: { id: EditorMode; label: string }[] = [
-    { id: 'prose', label: 'Prose' },
-    { id: 'visual-latex', label: 'Write' },
-    { id: 'latex', label: 'LaTeX' },
-  ];
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    }
+    if (historyOpen) {
+      window.addEventListener('mousedown', handleOutside);
+      return () => window.removeEventListener('mousedown', handleOutside);
+    }
+  }, [historyOpen]);
 
   const folderPrefix = activeDocument?.filePath?.includes('/')
     ? activeDocument.filePath.split('/')[0]
@@ -68,8 +72,8 @@ export function TopBar({
 
   return (
     <header
-      className={`no-print desktop-drag h-11 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] ${
-        isMacDesktop && !sidebarOpen ? 'pl-20' : ''
+      className={`no-print desktop-drag h-11 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] transition-[padding] duration-150 ${
+        needsTrafficLightInset && !sidebarOpen ? 'pl-20' : ''
       }`}
     >
       {/* Left: Sidebar toggle + Clean Breadcrumb */}
@@ -90,7 +94,7 @@ export function TopBar({
               type="text"
               value={activeDocument.title}
               onChange={(e) => onChangeTitle(e.target.value)}
-              className="bg-transparent text-[13px] font-medium text-[var(--text-primary)] focus:outline-none focus:bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md truncate max-w-[220px] md:max-w-[300px]"
+              className="bg-transparent text-[13px] font-medium text-[var(--text-primary)] focus:outline-none focus:bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md truncate max-w-[260px] md:max-w-[380px]"
               aria-label="Document title"
             />
           </div>
@@ -111,68 +115,97 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Quiet Mode Switcher */}
-      {activeSection === 'editor' && activeDocument && (
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-sidebar)] border border-[var(--border-subtle)]">
-          {modes.map((m) => {
-            const active = activeDocument.mode === m.id;
-            return (
-              <button
-                key={m.id}
-                onClick={() => onChangeMode(m.id)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Right: Quiet Controls */}
-      <div className="flex items-center justify-end gap-1 flex-1">
+      {/* Right: Quiet Overleaf-style Controls (History, Export, Focus) */}
+      <div className="flex items-center justify-end gap-1 shrink-0">
         {activeSection === 'editor' && activeDocument && (
           <>
-            {saveState === 'saving' && (
-              <Loader2 className="w-3 h-3 animate-spin text-[var(--text-muted)] mr-1" />
-            )}
+            {/* History / Snapshots Popover */}
+            <div ref={historyRef} className="relative">
+              <button
+                onClick={() => setHistoryOpen((v) => !v)}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-colors ${
+                  historyOpen
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                }`}
+                title="Version Snapshots"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">History</span>
+              </button>
 
-            <button
-              onClick={onTogglePdfSplit}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs transition-colors ${
-                pdfSplitOpen
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-              }`}
-              title="Split PDF Reader"
-            >
-              <Columns2 className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">PDF</span>
-            </button>
+              {historyOpen && (
+                <div className="absolute right-0 top-9 z-50 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-float)] p-3 space-y-3">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                    Version Snapshots
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onCreateSnapshot(snapshotLabel.trim() || 'Draft checkpoint');
+                      setSnapshotLabel('');
+                    }}
+                    className="flex gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={snapshotLabel}
+                      onChange={(e) => setSnapshotLabel(e.target.value)}
+                      placeholder="Checkpoint label…"
+                      className="flex-1 min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] transition-colors"
+                      title="Save Snapshot"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1.5">
+                    {snapshots.length === 0 ? (
+                      <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                        Save named checkpoints before major edits.
+                      </p>
+                    ) : (
+                      snapshots.map((snap) => (
+                        <div
+                          key={snap.id}
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {snap.label}
+                            </span>
+                            <button
+                              onClick={() => {
+                                onRestoreSnapshot(snap.id);
+                                setHistoryOpen(false);
+                              }}
+                              className="text-[11px] text-[var(--accent)] hover:underline shrink-0"
+                            >
+                              Restore
+                            </button>
+                          </div>
+                          <div className="text-[10.5px] text-[var(--text-muted)]">
+                            {new Date(snap.createdAt).toLocaleString()} · {snap.wordCount} words
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={onOpenExport}
-              className="p-1.5 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+              className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
               title="Export (.tex, .bib, .md, PDF)"
             >
               <Download className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              onClick={onToggleInspector}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs transition-colors ${
-                inspectorOpen
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-              }`}
-              title="Toggle Outline & Citations Inspector"
-            >
-              <PanelRight className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Outline</span>
+              <span className="hidden sm:inline">Export</span>
             </button>
           </>
         )}

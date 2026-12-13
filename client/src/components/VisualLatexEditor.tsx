@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import {
   ArrowDown,
@@ -26,6 +26,11 @@ import {
 import { LatexPreview } from './LatexPreview';
 import { SplitPane } from './SplitPane';
 
+export interface VisualLatexEditorHandle {
+  scrollToSection: (outlineIndex: number) => void;
+  insertBlock: (kind: VisualBlock['type']) => void;
+}
+
 interface VisualLatexEditorProps {
   documentId: string;
   latex: string;
@@ -35,6 +40,7 @@ interface VisualLatexEditorProps {
   layout: DocumentLayout;
   citationStyle: CitationStyle;
   onChangeLayout: (layout: DocumentLayout) => void;
+  embedded?: boolean;
 }
 
 const MATH_PALETTE: { group: string; items: { label: string; tex: string; title: string }[] }[] = [
@@ -146,16 +152,21 @@ function EquationRendered({ tex }: { tex: string }) {
   return <div className="overflow-x-auto text-center" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export function VisualLatexEditor({
-  documentId,
-  latex,
-  onChangeLatex,
-  references,
-  assets,
-  layout,
-  citationStyle,
-  onChangeLayout,
-}: VisualLatexEditorProps) {
+export const VisualLatexEditor = forwardRef<VisualLatexEditorHandle, VisualLatexEditorProps>(
+  function VisualLatexEditor(
+    {
+      documentId,
+      latex,
+      onChangeLatex,
+      references,
+      assets,
+      layout,
+      citationStyle,
+      onChangeLayout,
+      embedded = false,
+    },
+    ref
+  ) {
   const [blocks, setBlocks] = useState<VisualBlock[]>(() => parseLatexToBlocks(latex));
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [peekIds, setPeekIds] = useState<Record<string, boolean>>({});
@@ -164,6 +175,7 @@ export function VisualLatexEditor({
   const [slashQuery, setSlashQuery] = useState('');
   const [mathTab, setMathTab] = useState('Common');
   const lastSerializedRef = useRef<string>(latex);
+  const canvasScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (latex !== lastSerializedRef.current) {
@@ -274,11 +286,29 @@ export function VisualLatexEditor({
     setSlashQuery('');
   }
 
+  useImperativeHandle(ref, () => ({
+    scrollToSection(outlineIndex: number) {
+      const container = canvasScrollRef.current;
+      if (!container) return;
+      const target = container.querySelector(`[data-visual-outline-idx="${outlineIndex}"]`);
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const bid = target.dataset.blockId;
+        if (bid) setActiveBlockId(bid);
+      }
+    },
+    insertBlock(kind: VisualBlock['type']) {
+      const activeIdx = activeBlockId ? blocks.findIndex((b) => b.id === activeBlockId) : -1;
+      addBlock(kind, activeIdx >= 0 ? activeIdx : undefined);
+    },
+  }));
+
   const imageAssets = assets.filter((a) => a.kind === 'image');
 
   // Track visual section and equation numbering as blocks flow down the page
   let secNum = 0;
   let subNum = 0;
+  let outlineCounter = 0;
   let eqNum = 0;
   let figNum = 0;
   let tabNum = 0;
@@ -293,6 +323,7 @@ export function VisualLatexEditor({
 
   const canvasPane = (
     <div
+      ref={canvasScrollRef}
       className="no-print h-full overflow-y-auto relative bg-[var(--bg-canvas)]"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -307,7 +338,9 @@ export function VisualLatexEditor({
           const peeking = Boolean(peekIds[block.id]);
 
           let displayPrefix = '';
+          let myOutlineIdx: number | undefined;
           if (block.type === 'section') {
+            myOutlineIdx = outlineCounter++;
             if (block.level === 1) {
               secNum += 1;
               subNum = 0;
@@ -324,6 +357,8 @@ export function VisualLatexEditor({
           return (
             <div
               key={block.id}
+              data-block-id={block.id}
+              data-visual-outline-idx={myOutlineIdx}
               onClick={(e) => {
                 e.stopPropagation();
                 setActiveBlockId(block.id);
@@ -1021,23 +1056,25 @@ export function VisualLatexEditor({
         </div>
       </div>
 
-      {/* Subtle Floating Split-Preview Toggle (Bottom-Right) */}
-      <button
-        onClick={() => setShowPreview((v) => !v)}
-        className={`fixed bottom-5 right-5 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shadow-[var(--shadow-soft)] transition-colors ${
-          showPreview
-            ? 'border-[var(--accent)] bg-[var(--bg-surface)] text-[var(--accent)]'
-            : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-        }`}
-        title="Toggle Side-by-Side Typeset Preview"
-      >
-        <Eye className="w-3.5 h-3.5" />
-        <span>{showPreview ? 'Close Preview' : 'Preview'}</span>
-      </button>
+      {/* Subtle Floating Split-Preview Toggle (only when standalone, hidden when embedded in Overleaf workspace) */}
+      {!embedded && (
+        <button
+          onClick={() => setShowPreview((v) => !v)}
+          className={`fixed bottom-5 right-5 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shadow-[var(--shadow-soft)] transition-colors ${
+            showPreview
+              ? 'border-[var(--accent)] bg-[var(--bg-surface)] text-[var(--accent)]'
+              : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+          title="Toggle Side-by-Side Typeset Preview"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>{showPreview ? 'Close Preview' : 'Preview'}</span>
+        </button>
+      )}
     </div>
   );
 
-  if (!showPreview) {
+  if (embedded || !showPreview) {
     return canvasPane;
   }
 
@@ -1057,4 +1094,4 @@ export function VisualLatexEditor({
       }
     />
   );
-}
+});
