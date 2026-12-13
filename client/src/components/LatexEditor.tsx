@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Asset, CitationStyle, DocumentLayout, Reference } from '@shared/types';
 import { LatexPreview } from './LatexPreview';
+import { SplitPane } from './SplitPane';
 
 export interface LatexEditorHandle {
   insertAtCursor: (snippet: string) => void;
@@ -199,7 +200,7 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
       view.destroy();
       viewRef.current = null;
     };
-  }, [documentId]);
+  }, [documentId, paneMode]);
 
   // Sync external updates (e.g. snapshot restore or mode sync)
   useEffect(() => {
@@ -348,25 +349,26 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
         </div>
       </div>
 
-      {/* Editor + Live Preview Split */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
-        <div
-          className={`no-print h-full overflow-hidden ${
-            paneMode === 'preview'
-              ? 'hidden'
-              : paneMode === 'split'
-                ? 'w-1/2 border-r border-[var(--border-subtle)]'
-                : 'w-full'
-          }`}
-        >
-          <div ref={editorHostRef} className="h-full w-full overflow-auto" />
-        </div>
-
-        <div
-          className={`h-full overflow-hidden ${
-            paneMode === 'code' ? 'hidden' : paneMode === 'split' ? 'w-1/2' : 'w-full'
-          }`}
-        >
+      {/* Editor + Draggable Live Preview Split */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        {paneMode === 'split' ? (
+          <SplitPane
+            initialRatio={50}
+            left={<div ref={editorHostRef} className="no-print h-full w-full overflow-auto" />}
+            right={
+              <LatexPreview
+                latex={value}
+                references={references}
+                assets={assets}
+                layout={layout}
+                citationStyle={citationStyle}
+                onChangeLayout={onChangeLayout}
+              />
+            }
+          />
+        ) : paneMode === 'code' ? (
+          <div ref={editorHostRef} className="no-print h-full w-full overflow-auto" />
+        ) : (
           <LatexPreview
             latex={value}
             references={references}
@@ -375,7 +377,7 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
             citationStyle={citationStyle}
             onChangeLayout={onChangeLayout}
           />
-        </div>
+        )}
       </div>
     </div>
   );
