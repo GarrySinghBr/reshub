@@ -1,11 +1,299 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  Asset,
+  DocumentRecord,
+  DocumentSnapshot,
+  EditorMode,
+  Project,
+  Reference,
+  ResearchNote,
+  ThemeMode,
+} from '@shared/types';
+import { api } from '@/lib/api';
+import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '@/lib/templates';
+import { Sidebar, type WorkspaceSection } from '@/components/Sidebar';
+import { TopBar } from '@/components/TopBar';
+import { Inspector } from '@/components/Inspector';
+import { NewProjectModal } from '@/components/NewProjectModal';
+
+function countWords(text: string): number {
+  const clean = text
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?/g, ' ')
+    .replace(/[{}[\]$%]/g, ' ');
+  return clean.trim() ? clean.trim().split(/\s+/).length : 0;
+}
+
 export default function App() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <div className="text-center space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">ResHub</p>
-        <h1 className="font-serif-editorial text-3xl font-medium">Research Workstation</h1>
-        <p className="text-sm text-[var(--text-secondary)]">Initializing workspace shell...</p>
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('reshub-theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
+  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
+  const [references, setReferences] = useState<Reference[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [notes, setNotes] = useState<ResearchNote[]>([]);
+  const [snapshots, setSnapshots] = useState<DocumentSnapshot[]>([]);
+
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>('editor');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [zenMode, setZenMode] = useState(false);
+  const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
+  const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [loading, setLoading] = useState(true);
+
+  const saveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('reshub-theme', theme);
+  }, [theme]);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault();
+        setZenMode((z) => !z);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Load projects on boot
+  useEffect(() => {
+    async function boot() {
+      try {
+        let list = await api.projects.list();
+        if (list.length === 0) {
+          const created = await api.projects.create({
+            name: 'My Research Workspace',
+            description: 'Default workspace for papers, notes, and literature.',
+            color: '#B85D3B',
+          });
+          list = [created];
+        }
+        setProjects(list);
+        setActiveProjectId(list[0].id);
+      } finally {
+        setLoading(false);
+      }
+    }
+    boot();
+  }, []);
+
+  // Load documents when activeProjectId changes
+  useEffect(() => {
+    if (!activeProjectId) return;
+    let cancelled = false;
+    async function loadProjectData() {
+      const docs = await api.documents.list(activeProjectId!);
+      if (cancelled) return;
+      if (docs.length === 0) {
+        const tpl = DOCUMENT_TEMPLATES[2];
+        const created = await api.documents.create({
+          projectId: activeProjectId!,
+          title: 'Untitled Research Paper',
+          mode: tpl.mode,
+          layout: tpl.layout,
+          proseContent: tpl.proseContent,
+          latexContent: tpl.latexContent,
+          wordCount: countWords(tpl.latexContent),
+        });
+        if (!cancelled) {
+          setDocuments([created]);
+          setActiveDocumentId(created.id);
+        }
+      } else {
+        setDocuments(docs);
+        setActiveDocumentId((prev) => (prev && docs.some((d) => d.id === prev) ? prev : docs[0].id));
+      }
+    }
+    loadProjectData();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId]);
+
+  const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
+  const activeDocument = documents.find((d) => d.id === activeDocumentId) ?? null;
+
+  const scheduleDocumentPatch = useCallback((docId: string, patch: Partial<DocumentRecord>) => {
+    setDocuments((prev) => prev.map((d) => (d.id === docId ? { ...d, ...patch } : d)));
+    setSaveState('saving');
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(async () => {
+      try {
+        await api.documents.update(docId, patch);
+        setSaveState('saved');
+      } catch {
+        setSaveState('idle');
+      }
+    }, 450);
+  }, []);
+
+  async function handleCreateProject(data: { name: string; description: string; color: string }) {
+    const created = await api.projects.create(data);
+    setProjects((prev) => [created, ...prev]);
+    setActiveProjectId(created.id);
+    setActiveSection('editor');
+  }
+
+  async function handleDeleteProject(projectId: string) {
+    await api.projects.delete(projectId);
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== projectId);
+      if (activeProjectId === projectId) {
+        setActiveProjectId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+  }
+
+  async function handleCreateDocument(tpl: DocumentTemplate) {
+    if (!activeProjectId) return;
+    const contentForWords = tpl.mode === 'prose' ? tpl.proseContent : tpl.latexContent;
+    const created = await api.documents.create({
+      projectId: activeProjectId,
+      title: tpl.name,
+      mode: tpl.mode,
+      layout: tpl.layout,
+      proseContent: tpl.proseContent,
+      latexContent: tpl.latexContent,
+      wordCount: countWords(contentForWords),
+    });
+    setDocuments((prev) => [created, ...prev]);
+    setActiveDocumentId(created.id);
+    setActiveSection('editor');
+  }
+
+  async function handleDeleteDocument(docId: string) {
+    await api.documents.delete(docId);
+    setDocuments((prev) => {
+      const next = prev.filter((d) => d.id !== docId);
+      if (activeDocumentId === docId) {
+        setActiveDocumentId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+  }
+
+  function handleChangeMode(mode: EditorMode) {
+    if (!activeDocument) return;
+    scheduleDocumentPatch(activeDocument.id, { mode });
+  }
+
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-secondary)] text-sm">
+        Loading ResHub...
       </div>
+    );
+  }
+
+  const showSidebar = sidebarOpen && !zenMode;
+  const showInspector = inspectorOpen && !zenMode && activeSection === 'editor' && Boolean(activeDocument);
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {showSidebar && (
+        <Sidebar
+          projects={projects}
+          activeProject={activeProject}
+          onSelectProject={setActiveProjectId}
+          onOpenNewProject={() => setNewProjectModalOpen(true)}
+          onDeleteProject={handleDeleteProject}
+          documents={documents}
+          activeDocumentId={activeDocumentId}
+          onSelectDocument={setActiveDocumentId}
+          onCreateDocument={handleCreateDocument}
+          onDeleteDocument={handleDeleteDocument}
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          counts={{ references: references.length, assets: assets.length, notes: notes.length }}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+          onOpenCommandPalette={() => {}}
+        />
+      )}
+
+      <div className="flex-1 min-w-0 h-full flex flex-col">
+        <TopBar
+          projectName={activeProject?.name ?? 'ResHub'}
+          activeSection={activeSection}
+          activeDocument={activeDocument}
+          onChangeTitle={(title) => activeDocument && scheduleDocumentPatch(activeDocument.id, { title })}
+          onChangeMode={handleChangeMode}
+          saveState={saveState}
+          sidebarOpen={showSidebar}
+          onToggleSidebar={() => {
+            if (zenMode) {
+              setZenMode(false);
+              setSidebarOpen(true);
+            } else {
+              setSidebarOpen((v) => !v);
+            }
+          }}
+          inspectorOpen={showInspector}
+          onToggleInspector={() => {
+            if (zenMode) {
+              setZenMode(false);
+              setInspectorOpen(true);
+            } else {
+              setInspectorOpen((v) => !v);
+            }
+          }}
+          zenMode={zenMode}
+          onToggleZen={() => setZenMode((z) => !z)}
+          pdfSplitOpen={pdfSplitOpen}
+          onTogglePdfSplit={() => setPdfSplitOpen((v) => !v)}
+          onOpenExport={() => {}}
+        />
+
+        <main className="flex-1 min-h-0 flex overflow-hidden">
+          <div className="flex-1 min-w-0 h-full overflow-y-auto flex items-center justify-center p-8">
+            <div className="max-w-lg text-center space-y-2">
+              <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                {activeSection === 'editor' ? activeDocument?.mode : activeSection}
+              </p>
+              <h2 className="font-serif-editorial text-2xl text-[var(--text-primary)]">
+                {activeDocument?.title ?? 'Workspace Ready'}
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Workspace shell connected to local SQLite persistence. Editors and research modules coming next.
+              </p>
+            </div>
+          </div>
+
+          {showInspector && activeDocument && (
+            <Inspector
+              document={activeDocument}
+              references={references}
+              assets={assets}
+              snapshots={snapshots}
+              onInsertCitation={() => {}}
+              onInsertFigure={() => {}}
+              onOpenPdf={() => {}}
+              onUpdateDocument={(patch) => scheduleDocumentPatch(activeDocument.id, patch)}
+              onCreateSnapshot={() => {}}
+              onRestoreSnapshot={() => {}}
+            />
+          )}
+        </main>
+      </div>
+
+      <NewProjectModal
+        open={newProjectModalOpen}
+        onClose={() => setNewProjectModalOpen(false)}
+        onCreate={handleCreateProject}
+      />
     </div>
   );
 }
