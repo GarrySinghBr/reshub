@@ -119,17 +119,15 @@ export function Sidebar({
       {/* Aligned 44px Top Header matching TopBar height seamlessly */}
       <div
         className={`desktop-drag h-11 shrink-0 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-1.5 ${
-          isMacDesktop ? 'pl-[76px]' : ''
+          isMacDesktop ? 'pl-[74px]' : ''
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          {!isMacDesktop && (
-            <span className="w-5 h-5 rounded-md bg-[var(--primary-btn)] text-[var(--primary-btn-text)] flex items-center justify-center text-[10px] font-semibold tracking-tighter shrink-0">
-              RH
-            </span>
-          )}
+          <span className="w-5 h-5 rounded-md bg-[var(--primary-btn)] text-[var(--primary-btn-text)] flex items-center justify-center text-[10px] font-semibold tracking-tighter shrink-0">
+            RH
+          </span>
           <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)] truncate">
-            {workspace.name || 'ResHub'}
+            ResHub
           </span>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
