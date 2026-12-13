@@ -5,6 +5,7 @@ import { initSchema, UPLOADS_DIR } from './db.js';
 import { projectsRouter } from './routes/projects.js';
 import { documentsRouter } from './routes/documents.js';
 import { referencesRouter } from './routes/references.js';
+import { discoverRouter } from './routes/discover.js';
 
 initSchema();
 
@@ -22,6 +23,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/projects', projectsRouter);
 app.use('/api/documents', documentsRouter);
 app.use('/api/references', referencesRouter);
+app.use('/api/discover', discoverRouter);
 
 if (process.env.NODE_ENV === 'production') {
   const clientDist = path.resolve(process.cwd(), 'dist/client');

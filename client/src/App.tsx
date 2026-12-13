@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Asset,
+  DiscoveredPaper,
   DocumentRecord,
   DocumentSnapshot,
   EditorMode,
@@ -19,6 +20,7 @@ import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
 import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
 import { VisualLatexEditor } from '@/components/VisualLatexEditor';
 import { ReferenceLibrary } from '@/components/ReferenceLibrary';
+import { PaperDiscovery, type RelatedSeed } from '@/components/PaperDiscovery';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -50,6 +52,8 @@ export default function App() {
   const [zenMode, setZenMode] = useState(false);
   const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [discoverSeed, setDiscoverSeed] = useState<RelatedSeed | null>(null);
+  const [discoverDraftText, setDiscoverDraftText] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [loading, setLoading] = useState(true);
 
@@ -201,6 +205,35 @@ export default function App() {
     });
   }
 
+  async function handleSaveDiscoveredPaper(paper: DiscoveredPaper): Promise<Reference> {
+    if (!activeProjectId) throw new Error('No active project');
+    const existing = references.find((r) => r.title.toLowerCase().trim() === paper.title.toLowerCase().trim());
+    if (existing) return existing;
+    const created = await api.references.create({
+      projectId: activeProjectId,
+      title: paper.title,
+      authors: paper.authors,
+      year: paper.year,
+      venue: paper.venue,
+      doi: paper.doi || '',
+      arxivId: paper.arxivId || '',
+      url: paper.url,
+      pdfUrl: paper.pdfUrl,
+      abstract: paper.abstract,
+      openAlexId: paper.openAlexId || '',
+      citationCount: paper.citationCount,
+      tags: paper.topics,
+    });
+    await refreshReferences(activeProjectId);
+    return created;
+  }
+
+  function handleTriggerDraftDiscovery(text: string) {
+    setDiscoverSeed(null);
+    setDiscoverDraftText(text);
+    setActiveSection('discover');
+  }
+
   function handleChangeMode(mode: EditorMode) {
     if (!activeDocument) return;
     scheduleDocumentPatch(activeDocument.id, { mode });
@@ -316,6 +349,7 @@ export default function App() {
                       wordCount: countWords(latexContent),
                     });
                   }}
+                  onFindRelatedFromSelection={handleTriggerDraftDiscovery}
                 />
               ) : activeDocument.mode === 'latex' ? (
                 <LatexEditor
@@ -333,6 +367,7 @@ export default function App() {
                   layout={activeDocument.layout}
                   citationStyle={activeDocument.citationStyle}
                   onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
+                  onFindRelatedFromText={handleTriggerDraftDiscovery}
                 />
               ) : (
                 <VisualLatexEditor
@@ -357,7 +392,34 @@ export default function App() {
                 references={references}
                 onRefresh={() => refreshReferences(activeProjectId)}
                 onCiteReference={handleInsertCitation}
-                onExploreRelated={() => setActiveSection('discover')}
+                onExploreRelated={(ref) => {
+                  setDiscoverDraftText(null);
+                  setDiscoverSeed({ title: ref.title, openAlexId: ref.openAlexId || undefined, doi: ref.doi || undefined });
+                  setActiveSection('discover');
+                }}
+              />
+            ) : activeSection === 'discover' && activeProjectId ? (
+              <PaperDiscovery
+                projectId={activeProjectId}
+                references={references}
+                activeDocumentText={
+                  activeDocument
+                    ? activeDocument.mode === 'prose'
+                      ? activeDocument.proseContent
+                      : activeDocument.latexContent
+                    : ''
+                }
+                initialSeed={discoverSeed}
+                initialDraftText={discoverDraftText}
+                onClearInitialTrigger={() => {
+                  setDiscoverSeed(null);
+                  setDiscoverDraftText(null);
+                }}
+                onSaveToLibrary={handleSaveDiscoveredPaper}
+                onCitePaper={async (paper) => {
+                  const saved = await handleSaveDiscoveredPaper(paper);
+                  handleInsertCitation(saved);
+                }}
               />
             ) : (
               <div className="h-full overflow-y-auto flex items-center justify-center p-8">
