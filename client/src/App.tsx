@@ -20,8 +20,8 @@ import { NewProjectModal } from '@/components/NewProjectModal';
 import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
 import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
 import { VisualLatexEditor } from '@/components/VisualLatexEditor';
-import { ReferenceLibrary } from '@/components/ReferenceLibrary';
-import { PaperDiscovery, type RelatedSeed } from '@/components/PaperDiscovery';
+import { UnifiedLibrary } from '@/components/UnifiedLibrary';
+import type { RelatedSeed } from '@/components/PaperDiscovery';
 import { ResearchVault } from '@/components/ResearchVault';
 import { PdfSplitPane } from '@/components/PdfSplitPane';
 import { ResearchNotes } from '@/components/ResearchNotes';
@@ -56,7 +56,7 @@ export default function App() {
 
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('editor');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
   const [activePdfId, setActivePdfId] = useState<string | null>(null);
@@ -319,7 +319,14 @@ export default function App() {
   function handleTriggerDraftDiscovery(text: string) {
     setDiscoverSeed(null);
     setDiscoverDraftText(text);
-    setActiveSection('discover');
+    setActiveSection('library');
+  }
+
+  function handleOpenPdfSplit(asset: Asset) {
+    setActivePdfId(asset.id);
+    setPdfSplitOpen(true);
+    setInspectorOpen(false);
+    setActiveSection('editor');
   }
 
   function handleInsertFigure(asset: Asset) {
@@ -340,12 +347,6 @@ export default function App() {
         });
       }
     }
-  }
-
-  function handleOpenPdfSplit(asset: Asset) {
-    setActivePdfId(asset.id);
-    setPdfSplitOpen(true);
-    setActiveSection('editor');
   }
 
   async function handleImportPdfToVault(pdfUrl: string, title: string) {
@@ -426,16 +427,23 @@ export default function App() {
     <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {showSidebar && (
         <Sidebar
-          projects={projects}
-          activeProject={activeProject}
-          onSelectProject={setActiveProjectId}
-          onOpenNewProject={() => setNewProjectModalOpen(true)}
-          onDeleteProject={handleDeleteProject}
+          workspace={workspace}
+          onSwitchFolder={async () => {
+            const next = await api.workspace.disconnect();
+            setWorkspace(next);
+            setProjects([]);
+            setActiveProjectId(null);
+            setDocuments([]);
+            setActiveDocumentId(null);
+          }}
           documents={documents}
           activeDocumentId={activeDocumentId}
           onSelectDocument={setActiveDocumentId}
           onCreateDocument={handleCreateDocument}
           onDeleteDocument={handleDeleteDocument}
+          assets={assets}
+          onOpenPdf={handleOpenPdfSplit}
+          onInsertFigure={handleInsertFigure}
           activeSection={activeSection}
           onSelectSection={setActiveSection}
           counts={{ references: references.length, assets: assets.length, notes: notes.length }}
@@ -447,7 +455,6 @@ export default function App() {
 
       <div className="flex-1 min-w-0 h-full flex flex-col">
         <TopBar
-          projectName={activeProject?.name ?? 'ResHub'}
           activeSection={activeSection}
           activeDocument={activeDocument}
           onChangeTitle={(title) => activeDocument && scheduleDocumentPatch(activeDocument.id, { title })}
@@ -474,7 +481,13 @@ export default function App() {
           zenMode={zenMode}
           onToggleZen={() => setZenMode((z) => !z)}
           pdfSplitOpen={pdfSplitOpen}
-          onTogglePdfSplit={() => setPdfSplitOpen((v) => !v)}
+          onTogglePdfSplit={() => {
+            setPdfSplitOpen((v) => {
+              const next = !v;
+              if (next) setInspectorOpen(false);
+              return next;
+            });
+          }}
           onOpenExport={() => setExportOpen(true)}
         />
 
@@ -555,21 +568,8 @@ export default function App() {
                   onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
                 />
               )
-            ) : activeSection === 'references' && activeProjectId ? (
-              <ReferenceLibrary
-                projectId={activeProjectId}
-                references={references}
-                onRefresh={() => refreshReferences(activeProjectId)}
-                onCiteReference={handleInsertCitation}
-                onExploreRelated={(ref) => {
-                  setDiscoverDraftText(null);
-                  setDiscoverSeed({ title: ref.title, openAlexId: ref.openAlexId || undefined, doi: ref.doi || undefined });
-                  setActiveSection('discover');
-                }}
-                onImportPdfToVault={handleImportPdfToVault}
-              />
-            ) : activeSection === 'discover' && activeProjectId ? (
-              <PaperDiscovery
+            ) : activeSection === 'library' && activeProjectId ? (
+              <UnifiedLibrary
                 projectId={activeProjectId}
                 references={references}
                 activeDocumentText={
@@ -585,8 +585,10 @@ export default function App() {
                   setDiscoverSeed(null);
                   setDiscoverDraftText(null);
                 }}
-                onSaveToLibrary={handleSaveDiscoveredPaper}
-                onCitePaper={async (paper) => {
+                onRefreshReferences={() => refreshReferences(activeProjectId)}
+                onCiteReference={handleInsertCitation}
+                onSaveDiscoveredPaper={handleSaveDiscoveredPaper}
+                onCiteDiscoveredPaper={async (paper) => {
                   const saved = await handleSaveDiscoveredPaper(paper);
                   handleInsertCitation(saved);
                 }}

@@ -80,18 +80,11 @@ export function CommandPalette({
       },
     })),
     {
-      id: 'nav:discover',
+      id: 'nav:library',
       group: 'Navigation',
-      label: 'Discover Related Papers (OpenAlex & arXiv)',
+      label: 'Open Library & Discover Papers',
       icon: <Compass className="w-3.5 h-3.5" />,
-      run: () => onSelectSection('discover'),
-    },
-    {
-      id: 'nav:refs',
-      group: 'Navigation',
-      label: 'Open Reference Library',
-      icon: <BookOpen className="w-3.5 h-3.5" />,
-      run: () => onSelectSection('references'),
+      run: () => onSelectSection('library'),
     },
     {
       id: 'nav:vault',

@@ -136,34 +136,12 @@ export function PaperDiscovery({
   }, [initialSeed, initialDraftText]);
 
   return (
-    <div className="h-full overflow-y-auto px-6 sm:px-10 py-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Discover Papers
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Search 250M+ works via OpenAlex &amp; arXiv, traverse citation graphs, or match keywords from your draft — no AI key required.
-            </p>
-          </div>
-
-          <button
-            onClick={() => runFromText(activeDocumentText)}
-            disabled={loading || !activeDocumentText.trim()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-40 transition-colors shrink-0"
-            title="Extract key terms from your active manuscript and find matching literature"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Match Active Draft</span>
-          </button>
-        </div>
-
+    <div className="h-full overflow-y-auto px-6 sm:px-10 py-6">
+      <div className="max-w-4xl mx-auto space-y-5">
         {/* Search & Filter Bar */}
         <form
           onSubmit={runSearch}
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 shadow-[var(--shadow-soft)]"
+          className="space-y-3"
         >
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -172,16 +150,26 @@ export function PaperDiscovery({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search topics, methods, authors, or concepts (e.g., sparse attention transformers)..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                placeholder="Search OpenAlex & arXiv by topic, method, or author…"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading || !query.trim()}
-              className="px-5 py-2.5 rounded-xl text-xs font-medium bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] disabled:opacity-40 transition-colors"
+              className="px-4 py-2.5 rounded-xl text-xs font-medium bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] disabled:opacity-40 transition-colors"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Search'}
+            </button>
+            <button
+              type="button"
+              onClick={() => runFromText(activeDocumentText)}
+              disabled={loading || !activeDocumentText.trim()}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white disabled:opacity-40 transition-colors shrink-0"
+              title="Extract keywords from your active draft and find matching papers"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Match Draft</span>
             </button>
           </div>
 

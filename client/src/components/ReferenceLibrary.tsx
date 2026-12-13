@@ -180,43 +180,35 @@ export function ReferenceLibrary({
   }
 
   return (
-    <div className="h-full overflow-y-auto px-6 sm:px-10 py-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Reference Library
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Manage citations, resolve DOIs &amp; arXiv IDs, import BibTeX, and cite directly in your papers.
-            </p>
-          </div>
+    <div className="h-full overflow-y-auto px-6 sm:px-10 py-6">
+      <div className="max-w-4xl mx-auto space-y-5">
+        {/* Compact Action Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setAddMode(addMode === 'manual' ? 'none' : 'manual')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary-btn)] text-[var(--primary-btn-text)] hover:bg-[var(--primary-btn-hover)] transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add / DOI Lookup</span>
             </button>
             <button
               onClick={() => setAddMode(addMode === 'bibtex' ? 'none' : 'bibtex')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Import BibTeX</span>
             </button>
-            {references.length > 0 && (
-              <button
-                onClick={handleExportBibtex}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export .bib</span>
-              </button>
-            )}
           </div>
+          {references.length > 0 && (
+            <button
+              onClick={handleExportBibtex}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export .bib</span>
+            </button>
+          )}
         </div>
 
         {/* Add Reference / DOI / arXiv Panel */}

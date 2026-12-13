@@ -1,21 +1,16 @@
 import {
-  Check,
   Columns2,
   Download,
-  FileCode2,
-  FileText,
   Loader2,
   Maximize2,
   Minimize2,
   PanelLeft,
   PanelRight,
-  Sparkles,
 } from 'lucide-react';
 import type { DocumentRecord, EditorMode } from '@shared/types';
 import type { WorkspaceSection } from './Sidebar';
 
 interface TopBarProps {
-  projectName: string;
   activeSection: WorkspaceSection;
   activeDocument: DocumentRecord | null;
   onChangeTitle: (title: string) => void;
@@ -34,14 +29,12 @@ interface TopBarProps {
 
 const SECTION_LABELS: Record<WorkspaceSection, string> = {
   editor: 'Editor',
-  references: 'Reference Library',
-  discover: 'Discover Papers',
-  vault: 'Research Vault',
-  notes: 'Scratchpad Notes',
+  library: 'references.bib',
+  vault: 'Vault',
+  notes: 'Scratchpad',
 };
 
 export function TopBar({
-  projectName,
   activeSection,
   activeDocument,
   onChangeTitle,
@@ -57,147 +50,132 @@ export function TopBar({
   onTogglePdfSplit,
   onOpenExport,
 }: TopBarProps) {
-  const modes: { id: EditorMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'prose', label: 'Prose', icon: <FileText className="w-3.5 h-3.5" /> },
-    { id: 'visual-latex', label: 'Visual LaTeX', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'latex', label: 'LaTeX', icon: <FileCode2 className="w-3.5 h-3.5" /> },
+  const isMacDesktop = typeof window !== 'undefined' && window.reshubDesktop?.platform === 'darwin';
+
+  const modes: { id: EditorMode; label: string }[] = [
+    { id: 'prose', label: 'Prose' },
+    { id: 'visual-latex', label: 'Write' },
+    { id: 'latex', label: 'LaTeX' },
   ];
 
-  const isMacDesktop = typeof window !== 'undefined' && window.reshubDesktop?.platform === 'darwin';
+  const folderPrefix = activeDocument?.filePath?.includes('/')
+    ? activeDocument.filePath.split('/')[0]
+    : activeDocument?.mode === 'prose'
+      ? 'notes'
+      : 'papers';
 
   return (
     <header
-      className={`no-print desktop-drag h-12 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-sm ${
+      className={`no-print desktop-drag h-11 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] ${
         isMacDesktop && !sidebarOpen ? 'pl-20' : ''
       }`}
     >
-      {/* Left: Sidebar toggle & Document Title */}
+      {/* Left: Sidebar toggle + Clean Breadcrumb */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           onClick={onToggleSidebar}
-          className={`p-1.5 rounded-lg transition-colors ${
-            sidebarOpen
-              ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              : 'text-[var(--accent)] bg-[var(--accent-soft)]'
-          }`}
+          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
           title="Toggle Sidebar"
         >
           <PanelLeft className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-1.5 min-w-0 text-xs">
-          <span className="text-[var(--text-muted)] truncate max-w-[140px] hidden sm:inline">
-            {projectName}
-          </span>
-          <span className="text-[var(--border-strong)] hidden sm:inline">/</span>
-          {activeSection === 'editor' && activeDocument ? (
+        {activeSection === 'editor' && activeDocument ? (
+          <div className="flex items-center gap-1.5 min-w-0 text-xs">
+            <span className="text-[var(--text-muted)] hidden sm:inline">{folderPrefix}</span>
+            <span className="text-[var(--text-muted)] opacity-50 hidden sm:inline">/</span>
             <input
               type="text"
               value={activeDocument.title}
               onChange={(e) => onChangeTitle(e.target.value)}
-              className="bg-transparent text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md truncate max-w-[240px] md:max-w-[320px] border border-transparent focus:border-[var(--border-subtle)]"
+              className="bg-transparent text-[13px] font-medium text-[var(--text-primary)] focus:outline-none focus:bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md truncate max-w-[220px] md:max-w-[300px]"
               aria-label="Document title"
             />
-          ) : (
-            <span className="text-sm font-medium text-[var(--text-primary)]">
-              {SECTION_LABELS[activeSection]}
-            </span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            {SECTION_LABELS[activeSection]}
+          </span>
+        )}
       </div>
 
-      {/* Center: Mode Switcher Pill (only in Editor view) */}
+      {/* Center: Quiet Mode Switcher */}
       {activeSection === 'editor' && activeDocument && (
-        <div className="flex items-center p-0.5 rounded-xl bg-[var(--bg-sidebar)] border border-[var(--border-subtle)]">
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-sidebar)] border border-[var(--border-subtle)]">
           {modes.map((m) => {
             const active = activeDocument.mode === m.id;
             return (
               <button
                 key={m.id}
                 onClick={() => onChangeMode(m.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] text-xs font-medium transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className={active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}>
-                  {m.icon}
-                </span>
-                <span className="hidden md:inline">{m.label}</span>
+                {m.label}
               </button>
             );
           })}
         </div>
       )}
 
-      {/* Right: Status & View Controls */}
-      <div className="flex items-center justify-end gap-1.5 flex-1">
+      {/* Right: Quiet Controls */}
+      <div className="flex items-center justify-end gap-1 flex-1">
         {activeSection === 'editor' && activeDocument && (
           <>
-            <span className="hidden lg:flex items-center gap-1 text-[11px] text-[var(--text-muted)] mr-1.5">
-              {saveState === 'saving' ? (
-                <>
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Saving
-                </>
-              ) : saveState === 'saved' ? (
-                <>
-                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                  Saved
-                </>
-              ) : null}
-            </span>
+            {saveState === 'saving' && (
+              <Loader2 className="w-3 h-3 animate-spin text-[var(--text-muted)] mr-1" />
+            )}
 
             <button
               onClick={onTogglePdfSplit}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs transition-colors ${
                 pdfSplitOpen
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
-              title="Side-by-side PDF Reader"
+              title="Split PDF Reader"
             >
               <Columns2 className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">PDF Split</span>
+              <span className="hidden lg:inline">PDF</span>
             </button>
 
             <button
               onClick={onOpenExport}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors"
-              title="Export .tex, .bib, .md or Print PDF"
+              className="p-1.5 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+              title="Export (.tex, .bib, .md, PDF)"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export</span>
+            </button>
+
+            <button
+              onClick={onToggleInspector}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs transition-colors ${
+                inspectorOpen
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+              }`}
+              title="Toggle Outline & Citations Inspector"
+            >
+              <PanelRight className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Outline</span>
             </button>
           </>
         )}
 
         <button
           onClick={onToggleZen}
-          className={`p-1.5 rounded-lg transition-colors ${
+          className={`p-1.5 rounded-md transition-colors ${
             zenMode
               ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
           }`}
           title="Zen Focus Mode (⌘\)"
         >
-          {zenMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          {zenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
-
-        {activeSection === 'editor' && (
-          <button
-            onClick={onToggleInspector}
-            className={`p-1.5 rounded-lg transition-colors ${
-              inspectorOpen
-                ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'
-            }`}
-            title="Toggle Inspector"
-          >
-            <PanelRight className="w-4 h-4" />
-          </button>
-        )}
       </div>
     </header>
   );
