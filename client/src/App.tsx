@@ -21,6 +21,8 @@ import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
 import { VisualLatexEditor } from '@/components/VisualLatexEditor';
 import { ReferenceLibrary } from '@/components/ReferenceLibrary';
 import { PaperDiscovery, type RelatedSeed } from '@/components/PaperDiscovery';
+import { ResearchVault } from '@/components/ResearchVault';
+import { PdfSplitPane } from '@/components/PdfSplitPane';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -51,6 +53,7 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [zenMode, setZenMode] = useState(false);
   const [pdfSplitOpen, setPdfSplitOpen] = useState(false);
+  const [activePdfId, setActivePdfId] = useState<string | null>(null);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [discoverSeed, setDiscoverSeed] = useState<RelatedSeed | null>(null);
   const [discoverDraftText, setDiscoverDraftText] = useState<string | null>(null);
@@ -106,16 +109,27 @@ export default function App() {
     setReferences(refs);
   }, []);
 
+  const refreshAssets = useCallback(async (projectId: string) => {
+    const list = await api.assets.list(projectId);
+    setAssets(list);
+  }, []);
+
   useEffect(() => {
     if (!activeProjectId) return;
     let cancelled = false;
     async function loadProjectData() {
-      const [docs, refs] = await Promise.all([
+      const [docs, refs, projectAssets] = await Promise.all([
         api.documents.list(activeProjectId!),
         api.references.list(activeProjectId!),
+        api.assets.list(activeProjectId!),
       ]);
       if (cancelled) return;
       setReferences(refs);
+      setAssets(projectAssets);
+      const firstPdf = projectAssets.find((a) => a.kind === 'pdf');
+      setActivePdfId((prev) =>
+        prev && projectAssets.some((a) => a.id === prev) ? prev : firstPdf?.id ?? null
+      );
       if (docs.length === 0) {
         const tpl = DOCUMENT_TEMPLATES[2];
         const created = await api.documents.create({
@@ -234,6 +248,39 @@ export default function App() {
     setActiveSection('discover');
   }
 
+  function handleInsertFigure(asset: Asset) {
+    if (!activeDocument) return;
+    setActiveSection('editor');
+    if (activeDocument.mode === 'prose') {
+      proseEditorRef.current?.insertHtml(`<p><img src="${asset.url}" alt="${asset.name}" /></p>`);
+    } else {
+      const labelSlug = asset.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) || 'figure';
+      const snippet = `\n\\begin{figure}\n  \\includegraphics[width=0.8\\textwidth]{${asset.url}}\n  \\caption{${asset.name}}\n  \\label{fig:${labelSlug}}\n\\end{figure}\n`;
+      if (activeDocument.mode === 'latex' && latexEditorRef.current) {
+        latexEditorRef.current.insertAtCursor(snippet);
+      } else {
+        const updated = `${activeDocument.latexContent.trimEnd()}\n${snippet}`;
+        scheduleDocumentPatch(activeDocument.id, {
+          latexContent: updated,
+          wordCount: countWords(updated),
+        });
+      }
+    }
+  }
+
+  function handleOpenPdfSplit(asset: Asset) {
+    setActivePdfId(asset.id);
+    setPdfSplitOpen(true);
+    setActiveSection('editor');
+  }
+
+  async function handleImportPdfToVault(pdfUrl: string, title: string) {
+    if (!activeProjectId) return;
+    const saved = await api.assets.importFromUrl(activeProjectId, pdfUrl, title, ['paper']);
+    await refreshAssets(activeProjectId);
+    setActivePdfId(saved.id);
+  }
+
   function handleChangeMode(mode: EditorMode) {
     if (!activeDocument) return;
     scheduleDocumentPatch(activeDocument.id, { mode });
@@ -325,6 +372,21 @@ export default function App() {
         />
 
         <main className="flex-1 min-h-0 flex overflow-hidden">
+          {activeSection === 'editor' && pdfSplitOpen && (
+            <PdfSplitPane
+              pdfs={assets.filter((a) => a.kind === 'pdf')}
+              activePdf={assets.find((a) => a.id === activePdfId && a.kind === 'pdf') ?? assets.find((a) => a.kind === 'pdf') ?? null}
+              onSelectPdf={(pdf) => setActivePdfId(pdf.id)}
+              onUploadPdf={async (file) => {
+                if (!activeProjectId) return;
+                const uploaded = await api.assets.upload(activeProjectId, file, ['pdf']);
+                await refreshAssets(activeProjectId);
+                setActivePdfId(uploaded.id);
+              }}
+              onClose={() => setPdfSplitOpen(false)}
+            />
+          )}
+
           <div className="flex-1 min-w-0 h-full overflow-hidden">
             {activeSection === 'editor' && activeDocument ? (
               activeDocument.mode === 'prose' ? (
@@ -397,6 +459,7 @@ export default function App() {
                   setDiscoverSeed({ title: ref.title, openAlexId: ref.openAlexId || undefined, doi: ref.doi || undefined });
                   setActiveSection('discover');
                 }}
+                onImportPdfToVault={handleImportPdfToVault}
               />
             ) : activeSection === 'discover' && activeProjectId ? (
               <PaperDiscovery
@@ -420,6 +483,15 @@ export default function App() {
                   const saved = await handleSaveDiscoveredPaper(paper);
                   handleInsertCitation(saved);
                 }}
+                onImportPdfToVault={handleImportPdfToVault}
+              />
+            ) : activeSection === 'vault' && activeProjectId ? (
+              <ResearchVault
+                projectId={activeProjectId}
+                assets={assets}
+                onRefresh={() => refreshAssets(activeProjectId)}
+                onInsertFigure={handleInsertFigure}
+                onOpenPdfSplit={handleOpenPdfSplit}
               />
             ) : (
               <div className="h-full overflow-y-auto flex items-center justify-center p-8">
@@ -442,8 +514,8 @@ export default function App() {
               assets={assets}
               snapshots={snapshots}
               onInsertCitation={handleInsertCitation}
-              onInsertFigure={() => {}}
-              onOpenPdf={() => {}}
+              onInsertFigure={handleInsertFigure}
+              onOpenPdf={handleOpenPdfSplit}
               onUpdateDocument={(patch) => scheduleDocumentPatch(activeDocument.id, patch)}
               onCreateSnapshot={() => {}}
               onRestoreSnapshot={() => {}}
