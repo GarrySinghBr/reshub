@@ -29,8 +29,11 @@ import { ExportModal } from '@/components/ExportModal';
 import { ConnectFolderScreen } from '@/components/ConnectFolderScreen';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
-const UnifiedLibrary = lazy(() =>
-  import('@/components/UnifiedLibrary').then((m) => ({ default: m.UnifiedLibrary }))
+const ReferenceLibrary = lazy(() =>
+  import('@/components/ReferenceLibrary').then((m) => ({ default: m.ReferenceLibrary }))
+);
+const PaperDiscoveryView = lazy(() =>
+  import('@/components/PaperDiscovery').then((m) => ({ default: m.PaperDiscovery }))
 );
 const ResearchVault = lazy(() =>
   import('@/components/ResearchVault').then((m) => ({ default: m.ResearchVault }))
@@ -362,12 +365,6 @@ export default function App() {
     return created;
   }
 
-  function handleTriggerDraftDiscovery(text: string) {
-    setDiscoverSeed(null);
-    setDiscoverDraftText(text);
-    setActiveSection('library');
-  }
-
   function handleOpenPdfSplit(asset: Asset) {
     setActivePdfId(asset.id);
     setRightPaneMode('pdf');
@@ -413,7 +410,7 @@ export default function App() {
     }
   }
 
-  async function handleImportPdfToVault(pdfUrl: string, title: string) {
+  async function handleImportPdfToVault(pdfUrl: string, title: string, openAfter = false) {
     if (!activeProjectId) return;
     const targetDocId =
       activeDocument && isPaperDocument(activeDocument) ? activeDocument.id : null;
@@ -426,6 +423,11 @@ export default function App() {
     );
     await refreshAssets(activeProjectId);
     setActivePdfId(saved.id);
+    if (openAfter) {
+      setRightPaneMode('pdf');
+      setRightPaneOpen(true);
+      setActiveSection('editor');
+    }
     showToast(`Saved PDF: ${saved.name}`);
   }
 
@@ -559,8 +561,9 @@ export default function App() {
 
         <main className="flex-1 min-h-0 flex overflow-hidden">
           <div className="flex-1 min-w-0 h-full overflow-hidden">
-            {activeSection === 'editor' && activeDocument ? (
+            {activeSection === 'editor' && activeDocument && activeProjectId ? (
               <OverleafEditorWorkspace
+                projectId={activeProjectId}
                 document={activeDocument}
                 references={references}
                 assets={assets}
@@ -596,6 +599,13 @@ export default function App() {
                   scheduleDocumentPatch(activeDocument.id, { citationStyle })
                 }
                 onInsertCitation={handleInsertCitation}
+                onSaveDiscoveredPaper={handleSaveDiscoveredPaper}
+                onCiteDiscoveredPaper={async (paper) => {
+                  const saved = await handleSaveDiscoveredPaper(paper);
+                  handleInsertCitation(saved);
+                  showToast(`Cited \\cite{${saved.citeKey}}`);
+                }}
+                onImportPdfToVault={handleImportPdfToVault}
                 onInsertFigure={handleInsertFigure}
                 onUploadAssetForPaper={(file) =>
                   handleUploadAssetForDocument(activeDocument.id, file)
@@ -621,7 +631,6 @@ export default function App() {
                   setRightPaneOpen(true);
                   showToast(`Created LaTeX paper from "${activeDocument.title}"`);
                 }}
-                onFindRelatedFromText={handleTriggerDraftDiscovery}
                 onOpenExport={() => setExportOpen(true)}
                 latexEditorRef={latexEditorRef}
                 visualEditorRef={visualEditorRef}
@@ -636,8 +645,8 @@ export default function App() {
               />
             ) : (
               <Suspense fallback={<ViewFallback />}>
-                {activeSection === 'library' && activeProjectId ? (
-                  <UnifiedLibrary
+                {activeSection === 'discover' && activeProjectId ? (
+                  <PaperDiscoveryView
                     projectId={activeProjectId}
                     references={references}
                     activeDocumentText={
@@ -653,12 +662,27 @@ export default function App() {
                       setDiscoverSeed(null);
                       setDiscoverDraftText(null);
                     }}
-                    onRefreshReferences={() => refreshReferences(activeProjectId)}
-                    onCiteReference={handleInsertCitation}
-                    onSaveDiscoveredPaper={handleSaveDiscoveredPaper}
-                    onCiteDiscoveredPaper={async (paper) => {
+                    onSaveToLibrary={handleSaveDiscoveredPaper}
+                    onCitePaper={async (paper) => {
                       const saved = await handleSaveDiscoveredPaper(paper);
                       handleInsertCitation(saved);
+                      showToast(`Cited \\cite{${saved.citeKey}}`);
+                    }}
+                    onImportPdfToVault={handleImportPdfToVault}
+                  />
+                ) : activeSection === 'library' && activeProjectId ? (
+                  <ReferenceLibrary
+                    projectId={activeProjectId}
+                    references={references}
+                    onRefresh={() => refreshReferences(activeProjectId)}
+                    onCiteReference={handleInsertCitation}
+                    onExploreRelated={(ref) => {
+                      setDiscoverSeed({
+                        title: ref.title,
+                        openAlexId: ref.openAlexId || undefined,
+                        doi: ref.doi || undefined,
+                      });
+                      setActiveSection('discover');
                     }}
                     onImportPdfToVault={handleImportPdfToVault}
                   />

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Code2,
   Columns2,
+  Compass,
   Eye,
   FileText,
   Heading,
@@ -20,6 +21,7 @@ import {
 import type {
   Asset,
   CitationStyle,
+  DiscoveredPaper,
   DocumentLayout,
   DocumentRecord,
   EditorMode,
@@ -30,6 +32,7 @@ import type { LatexEditorHandle } from './LatexEditor';
 import type { VisualLatexEditorHandle } from './VisualLatexEditor';
 import type { ProseEditorHandle } from './ProseEditor';
 import { LatexPreview, type LatexPreviewHandle } from './LatexPreview';
+import { PaperDiscovery } from './PaperDiscovery';
 import { PdfSplitPane } from './PdfSplitPane';
 import { SplitPane } from './SplitPane';
 
@@ -51,9 +54,10 @@ function PaneFallback() {
   );
 }
 
-export type RightPaneMode = 'preview' | 'pdf';
+export type RightPaneMode = 'preview' | 'discover' | 'pdf';
 
 interface OverleafEditorWorkspaceProps {
+  projectId: string;
   document: DocumentRecord;
   references: Reference[];
   assets: Asset[];
@@ -71,10 +75,12 @@ interface OverleafEditorWorkspaceProps {
   onChangeLayout: (layout: DocumentLayout) => void;
   onChangeCitationStyle: (style: CitationStyle) => void;
   onInsertCitation: (ref: Reference) => void;
+  onSaveDiscoveredPaper: (paper: DiscoveredPaper) => Promise<Reference>;
+  onCiteDiscoveredPaper: (paper: DiscoveredPaper) => Promise<void>;
+  onImportPdfToVault: (pdfUrl: string, title: string, openAfter?: boolean) => Promise<void>;
   onInsertFigure: (asset: Asset) => void;
   onUploadAssetForPaper: (file: File) => Promise<Asset | void>;
   onConvertProseToLatex: () => void;
-  onFindRelatedFromText: (text: string) => void;
   onOpenExport: () => void;
   latexEditorRef: React.RefObject<LatexEditorHandle | null>;
   visualEditorRef: React.RefObject<VisualLatexEditorHandle | null>;
@@ -83,6 +89,7 @@ interface OverleafEditorWorkspaceProps {
 }
 
 export function OverleafEditorWorkspace({
+  projectId,
   document: doc,
   references,
   assets,
@@ -100,10 +107,12 @@ export function OverleafEditorWorkspace({
   onChangeLayout,
   onChangeCitationStyle,
   onInsertCitation,
+  onSaveDiscoveredPaper,
+  onCiteDiscoveredPaper,
+  onImportPdfToVault,
   onInsertFigure,
   onUploadAssetForPaper,
   onConvertProseToLatex,
-  onFindRelatedFromText,
   onOpenExport,
   latexEditorRef,
   visualEditorRef,
@@ -112,6 +121,7 @@ export function OverleafEditorWorkspace({
 }: OverleafEditorWorkspaceProps) {
   const [openMenu, setOpenMenu] = useState<'cite' | 'figure' | null>(null);
   const [citeFilter, setCiteFilter] = useState('');
+  const [inlineDraftQuery, setInlineDraftQuery] = useState<string | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   const isPaper = isPaperDocument(doc);
@@ -195,29 +205,45 @@ export function OverleafEditorWorkspace({
   }
 
   function handleFindRelatedClick() {
+    let textToScan = '';
     if (!isPaper) {
       const sel = proseEditorRef.current?.getSelectedText() || '';
-      onFindRelatedFromText(sel || doc.proseContent);
-      return;
+      textToScan = sel || doc.proseContent;
+    } else {
+      const sel =
+        effectivePaperMode === 'latex' ? latexEditorRef.current?.getSelectedText() || '' : '';
+      textToScan = sel || doc.latexContent;
     }
-    const sel =
-      effectivePaperMode === 'latex' ? latexEditorRef.current?.getSelectedText() || '' : '';
-    onFindRelatedFromText(sel || doc.latexContent);
+    setInlineDraftQuery(textToScan);
+    onChangeRightPaneMode('discover');
   }
 
-  // Right pane switcher pill shared by Preview & Ref PDF headers
-  const rightPaneSwitcher = isPaper ? (
+  // Right pane switcher pill shared across Preview, Discover (Research Radar), and Ref PDF
+  const rightPaneSwitcher = (
     <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-sidebar)] border border-[var(--border-subtle)] text-[11px] shrink-0">
+      {isPaper && (
+        <button
+          onClick={() => onChangeRightPaneMode('preview')}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${
+            rightPaneMode === 'preview'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Eye className="w-3 h-3" />
+          <span>Preview</span>
+        </button>
+      )}
       <button
-        onClick={() => onChangeRightPaneMode('preview')}
+        onClick={() => onChangeRightPaneMode('discover')}
         className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${
-          rightPaneMode === 'preview'
+          rightPaneMode === 'discover'
             ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium'
             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
         }`}
       >
-        <Eye className="w-3 h-3" />
-        <span>Preview</span>
+        <Compass className="w-3 h-3" />
+        <span>Discover</span>
       </button>
       <button
         onClick={() => onChangeRightPaneMode('pdf')}
@@ -231,7 +257,7 @@ export function OverleafEditorWorkspace({
         <span>Ref PDF</span>
       </button>
     </div>
-  ) : undefined;
+  );
 
   const editorPane = (
     <div className="h-full flex flex-col bg-[var(--bg-canvas)] min-w-0">
@@ -477,11 +503,15 @@ export function OverleafEditorWorkspace({
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={handleFindRelatedClick}
-            className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-            title="Find papers related to this draft or highlighted text"
+            className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs transition-colors ${
+              rightPaneOpen && rightPaneMode === 'discover'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+            }`}
+            title="Discover & cite related papers right next to your draft"
           >
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span className="hidden lg:inline">Related</span>
+            <span className="hidden lg:inline">Discover</span>
           </button>
 
           {!isPaper && (
@@ -497,8 +527,8 @@ export function OverleafEditorWorkspace({
 
           <button
             onClick={() => {
-              if (!isPaper) {
-                onChangeRightPaneMode('pdf');
+              if (!isPaper && rightPaneMode === 'preview') {
+                onChangeRightPaneMode('discover');
               }
               onToggleRightPane();
             }}
@@ -510,11 +540,11 @@ export function OverleafEditorWorkspace({
             title={
               isPaper
                 ? rightPaneOpen
-                  ? 'Hide Preview / Ref PDF pane'
-                  : 'Show Preview / Ref PDF pane'
+                  ? 'Hide right pane'
+                  : 'Show Preview / Discover / Ref PDF pane'
                 : rightPaneOpen
-                  ? 'Close Reference PDF pane'
-                  : 'Open Reference PDF side by side'
+                  ? 'Close side pane'
+                  : 'Open Discover / Reference PDF side by side'
             }
           >
             {isPaper ? (
@@ -526,7 +556,7 @@ export function OverleafEditorWorkspace({
             ) : (
               <Columns2 className="w-3.5 h-3.5" />
             )}
-            <span className="hidden md:inline">{isPaper ? 'Preview' : 'Ref PDF'}</span>
+            <span className="hidden md:inline">{isPaper ? 'Split' : 'Side Pane'}</span>
           </button>
         </div>
       </div>
@@ -541,7 +571,10 @@ export function OverleafEditorWorkspace({
               content={doc.proseContent}
               onChange={onChangeProse}
               onConvertToLatex={onConvertProseToLatex}
-              onFindRelatedFromSelection={onFindRelatedFromText}
+              onFindRelatedFromSelection={(text) => {
+                setInlineDraftQuery(text);
+                onChangeRightPaneMode('discover');
+              }}
               hideFloatingActions
             />
           ) : effectivePaperMode === 'latex' ? (
@@ -555,7 +588,10 @@ export function OverleafEditorWorkspace({
               layout={doc.layout}
               citationStyle={doc.citationStyle}
               onChangeLayout={onChangeLayout}
-              onFindRelatedFromText={onFindRelatedFromText}
+              onFindRelatedFromText={(text) => {
+                setInlineDraftQuery(text);
+                onChangeRightPaneMode('discover');
+              }}
               embedded
             />
           ) : (
@@ -604,11 +640,13 @@ export function OverleafEditorWorkspace({
     </div>
   );
 
-  const shouldShowRightPane = rightPaneOpen && (isPaper || rightPaneMode === 'pdf');
+  const shouldShowRightPane = rightPaneOpen && (isPaper || rightPaneMode !== 'preview');
 
   if (!shouldShowRightPane) {
     return editorPane;
   }
+
+  const activeText = isPaper ? doc.latexContent : doc.proseContent;
 
   const rightPane =
     isPaper && rightPaneMode === 'preview' ? (
@@ -623,6 +661,19 @@ export function OverleafEditorWorkspace({
         onChangeCitationStyle={onChangeCitationStyle}
         onOpenExport={onOpenExport}
         headerLeft={rightPaneSwitcher}
+      />
+    ) : rightPaneMode === 'discover' ? (
+      <PaperDiscovery
+        projectId={projectId}
+        references={references}
+        activeDocumentText={activeText}
+        compact
+        headerLeft={rightPaneSwitcher}
+        initialDraftText={inlineDraftQuery}
+        onClearInitialTrigger={() => setInlineDraftQuery(null)}
+        onSaveToLibrary={onSaveDiscoveredPaper}
+        onCitePaper={onCiteDiscoveredPaper}
+        onImportPdfToVault={onImportPdfToVault}
       />
     ) : (
       <PdfSplitPane

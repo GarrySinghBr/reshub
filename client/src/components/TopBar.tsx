@@ -29,6 +29,7 @@ interface TopBarProps {
 const SECTION_LABELS: Record<WorkspaceSection, string> = {
   editor: 'Editor',
   asset: 'File',
+  discover: 'Discover',
   library: 'references.bib',
   vault: 'Vault',
 };

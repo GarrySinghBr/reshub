@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Compass,
   FileCode2,
   FileText,
   FolderArchive,
@@ -20,7 +21,7 @@ import type { Asset, DocumentRecord, ThemeMode, WorkspaceStatus } from '@shared/
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '@/lib/templates';
 import { isPaperDocument, type OutlineItem } from '@/lib/outline';
 
-export type WorkspaceSection = 'editor' | 'asset' | 'library' | 'vault';
+export type WorkspaceSection = 'editor' | 'asset' | 'discover' | 'library' | 'vault';
 
 interface SidebarProps {
   workspace: WorkspaceStatus;
@@ -442,8 +443,29 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Quiet Bottom Switchers — Library & Vault */}
+      {/* Quiet Bottom Switchers — Discover, Library & Vault */}
       <div className="px-2 py-2 border-t border-[var(--border-subtle)] space-y-0.5 text-[12.5px]">
+        <button
+          onClick={() => onSelectSection('discover')}
+          className={`relative w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
+            activeSection === 'discover'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium ring-1 ring-[var(--border-subtle)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {activeSection === 'discover' && (
+            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]" />
+          )}
+          <span className="flex items-center gap-2">
+            <Compass
+              className={`w-3.5 h-3.5 ${
+                activeSection === 'discover' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+              }`}
+            />
+            <span>Discover</span>
+          </span>
+        </button>
+
         <button
           onClick={() => onSelectSection('library')}
           className={`relative w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
@@ -461,7 +483,7 @@ export function Sidebar({
                 activeSection === 'library' ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
               }`}
             />
-            <span>Library &amp; Discover</span>
+            <span>Library</span>
           </span>
           {counts.references > 0 && (
             <span className="text-[11px] text-[var(--text-muted)]">{counts.references}</span>
