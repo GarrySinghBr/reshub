@@ -2,7 +2,7 @@
   "name": "reshub",
   "version": "0.1.0",
   "description": "ResHub — Minimalist local-first research and paper-writing workstation",
-  "author": "Garry Brar",
+  "author": "GarrySinghBr",
   "private": true,
   "type": "module",
   "main": "dist/electron/main.js",
@@ -19,7 +19,7 @@
     "desktop:build": "npm run build && electron-builder"
   },
   "build": {
-    "appId": "com.garrybrar.reshub",
+    "appId": "com.garrysinghbr.reshub",
     "productName": "ResHub",
     "directories": {
       "output": "release",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Asset,
   DiscoveredPaper,
@@ -12,30 +12,46 @@ import type {
   WorkspaceStatus,
 } from '@shared/types';
 import { api } from '@/lib/api';
+import { countWords } from '@/lib/wordCount';
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '@/lib/templates';
 import { Sidebar, type WorkspaceSection } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
 import { Inspector } from '@/components/Inspector';
 import { NewProjectModal } from '@/components/NewProjectModal';
-import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
-import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
-import { VisualLatexEditor } from '@/components/VisualLatexEditor';
-import { UnifiedLibrary } from '@/components/UnifiedLibrary';
+import type { ProseEditorHandle } from '@/components/ProseEditor';
+import type { LatexEditorHandle } from '@/components/LatexEditor';
 import type { RelatedSeed } from '@/components/PaperDiscovery';
-import { ResearchVault } from '@/components/ResearchVault';
 import { PdfSplitPane } from '@/components/PdfSplitPane';
-import { ResearchNotes } from '@/components/ResearchNotes';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ExportModal } from '@/components/ExportModal';
 import { ConnectFolderScreen } from '@/components/ConnectFolderScreen';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
-function countWords(text: string): number {
-  const clean = text
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?/g, ' ')
-    .replace(/[{}[\]$%]/g, ' ');
-  return clean.trim() ? clean.trim().split(/\s+/).length : 0;
+const ProseEditor = lazy(() =>
+  import('@/components/ProseEditor').then((m) => ({ default: m.ProseEditor }))
+);
+const LatexEditor = lazy(() =>
+  import('@/components/LatexEditor').then((m) => ({ default: m.LatexEditor }))
+);
+const VisualLatexEditor = lazy(() =>
+  import('@/components/VisualLatexEditor').then((m) => ({ default: m.VisualLatexEditor }))
+);
+const UnifiedLibrary = lazy(() =>
+  import('@/components/UnifiedLibrary').then((m) => ({ default: m.UnifiedLibrary }))
+);
+const ResearchVault = lazy(() =>
+  import('@/components/ResearchVault').then((m) => ({ default: m.ResearchVault }))
+);
+const ResearchNotes = lazy(() =>
+  import('@/components/ResearchNotes').then((m) => ({ default: m.ResearchNotes }))
+);
+
+function ViewFallback() {
+  return (
+    <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
+      Loading view…
+    </div>
+  );
 }
 
 export default function App() {
@@ -508,6 +524,7 @@ export default function App() {
           )}
 
           <div className="flex-1 min-w-0 h-full overflow-hidden">
+            <Suspense fallback={<ViewFallback />}>
             {activeSection === 'editor' && activeDocument ? (
               activeDocument.mode === 'prose' ? (
                 <ProseEditor
@@ -610,6 +627,7 @@ export default function App() {
                 onRefresh={() => refreshNotes(activeProjectId)}
               />
             ) : null}
+            </Suspense>
           </div>
 
           {showInspector && activeDocument && (
