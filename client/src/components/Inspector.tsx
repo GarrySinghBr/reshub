@@ -31,12 +31,22 @@ interface InspectorProps {
   onRestoreSnapshot: (snapshotId: string) => void;
 }
 
+function decodeEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
 function extractOutline(doc: DocumentRecord): { level: number; text: string }[] {
   if (doc.mode === 'prose') {
     const matches = [...doc.proseContent.matchAll(/<h([1-3])[^>]*>(.*?)<\/h\1>/gi)];
     return matches.map((m) => ({
       level: Number(m[1]),
-      text: m[2].replace(/<[^>]+>/g, '').trim(),
+      text: decodeEntities(m[2].replace(/<[^>]+>/g, '').trim()),
     }));
   }
   const matches = [...doc.latexContent.matchAll(/\\(sub)*section\*?\{([^}]+)\}/g)];
@@ -78,7 +88,7 @@ export function Inspector({
   ];
 
   return (
-    <aside className="no-print w-[308px] shrink-0 h-full flex flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+    <aside className="no-print w-[276px] shrink-0 h-full flex flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
       {/* Tab Strip */}
       <div className="flex items-center border-b border-[var(--border-subtle)] px-1.5 py-1.5 gap-0.5">
         {tabs.map((t) => (

@@ -230,12 +230,12 @@ export function VisualLatexEditor({
   return (
     <div className="h-full flex flex-col bg-[var(--bg-canvas)]">
       {/* Guided Element Insert Bar */}
-      <div className="no-print shrink-0 px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">Add Element:</span>
+      <div className="no-print shrink-0 px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
+          <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1 shrink-0">Add:</span>
           {[
             { type: 'section' as const, label: 'Section', icon: <Heading className="w-3.5 h-3.5" /> },
-            { type: 'paragraph' as const, label: 'Paragraph', icon: <Text className="w-3.5 h-3.5" /> },
+            { type: 'paragraph' as const, label: 'Text', icon: <Text className="w-3.5 h-3.5" /> },
             { type: 'equation' as const, label: 'Equation', icon: <Sigma className="w-3.5 h-3.5" /> },
             { type: 'table' as const, label: 'Table', icon: <Table2 className="w-3.5 h-3.5" /> },
             { type: 'figure' as const, label: 'Figure', icon: <ImageIcon className="w-3.5 h-3.5" /> },
@@ -245,7 +245,7 @@ export function VisualLatexEditor({
             <button
               key={item.type}
               onClick={() => addBlock(item.type)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
+              className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
             >
               {item.icon}
               <span>{item.label}</span>
@@ -255,14 +255,14 @@ export function VisualLatexEditor({
 
         <button
           onClick={() => setShowPreview((v) => !v)}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+          className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
             showPreview
               ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
               : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Eye className="w-3.5 h-3.5" />
-          <span>{showPreview ? 'Hide Preview' : 'Live Preview'}</span>
+          <span className="hidden xl:inline">{showPreview ? 'Preview' : 'Preview'}</span>
         </button>
       </div>
 

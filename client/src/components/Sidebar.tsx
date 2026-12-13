@@ -73,7 +73,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="no-print w-[264px] shrink-0 h-full flex flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] select-none">
+    <aside className="no-print w-[244px] shrink-0 h-full flex flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] select-none">
       {/* Brand & Project Switcher */}
       <div className="px-3.5 pt-3.5 pb-2.5 border-b border-[var(--border-subtle)]">
         <div className="flex items-center justify-between px-1 mb-2.5">

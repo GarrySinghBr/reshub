@@ -240,23 +240,25 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
   return (
     <div className="h-full flex flex-col bg-[var(--bg-canvas)]">
       {/* Compact LaTeX Utility Strip */}
-      <div className="no-print shrink-0 h-10 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="flex items-center gap-1 shrink-0">
+      <div className="no-print shrink-0 min-h-10 px-3 py-1.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-0.5 flex-wrap">
           <button
             onClick={() => insertAtCursor('\n\\section{New Section}\n')}
             className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+            title="Insert Section"
           >
             <Heading className="w-3.5 h-3.5" />
-            <span>Section</span>
+            <span className="hidden 2xl:inline">Section</span>
           </button>
           <button
             onClick={() =>
               insertAtCursor('\n\\begin{equation}\n  \\mathcal{L}(\\theta) = \\frac{1}{N} \\sum_{i=1}^{N} \\ell_i\n  \\label{eq:new}\n\\end{equation}\n')
             }
             className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+            title="Insert Equation"
           >
             <Sigma className="w-3.5 h-3.5" />
-            <span>Equation</span>
+            <span className="hidden 2xl:inline">Equation</span>
           </button>
           <button
             onClick={() =>
@@ -265,9 +267,10 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
               )
             }
             className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+            title="Insert Table"
           >
             <Table2 className="w-3.5 h-3.5" />
-            <span>Table</span>
+            <span className="hidden 2xl:inline">Table</span>
           </button>
           <button
             onClick={() =>
@@ -276,16 +279,18 @@ export const LatexEditor = forwardRef<LatexEditorHandle, LatexEditorProps>(funct
               )
             }
             className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+            title="Insert Figure"
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>Figure</span>
+            <span className="hidden 2xl:inline">Figure</span>
           </button>
           <button
             onClick={() => insertAtCursor('\n\\begin{theorem}\n  Theorem statement.\n\\end{theorem}\n')}
             className="flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors"
+            title="Insert Theorem"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>Theorem</span>
+            <span className="hidden 2xl:inline">Theorem</span>
           </button>
         </div>
 

@@ -417,6 +417,12 @@ export function renderLatexDocument(
     return '';
   });
 
+  // Render title, author, date, and abstract BEFORE body & bibliography so abstract citations are numbered first and included in References
+  const titleHtml = renderInline(titleRes.value);
+  const authorHtml = renderInline(authorRes.value);
+  const dateHtml = renderInline(date);
+  const abstractHtml = abstract ? renderInline(abstract) : '';
+
   // 8. Paragraphs & restore blocks
   const paragraphs = src
     .split(/\n\s*\n/)
@@ -447,10 +453,10 @@ export function renderLatexDocument(
       : '';
 
   return {
-    title: renderInline(titleRes.value),
-    author: renderInline(authorRes.value),
-    date: renderInline(date),
-    abstract: abstract ? renderInline(abstract) : '',
+    title: titleHtml,
+    author: authorHtml,
+    date: dateHtml,
+    abstract: abstractHtml,
     bodyHtml,
     referencesHtml,
     labels: Array.from(labelMap.keys()),

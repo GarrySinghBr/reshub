@@ -30,17 +30,17 @@ export function LatexPreview({
   return (
     <div className="h-full flex flex-col bg-[var(--bg-canvas)]">
       {/* Subtle Preview Toolbar */}
-      <div className="no-print shrink-0 h-10 px-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-[var(--text-primary)]">Live Academic Preview</span>
-          <span className="text-[11px] text-[var(--text-muted)]">KaTeX · Instant</span>
+      <div className="no-print shrink-0 h-10 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-medium text-[var(--text-primary)] truncate">Live Preview</span>
+          <span className="text-[11px] text-[var(--text-muted)] hidden 2xl:inline">KaTeX · Instant</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           {onChangeLayout && (
             <button
               onClick={() => onChangeLayout(layout === 'single' ? 'two-column' : 'single')}
-              className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--bg-hover)] text-[11px] transition-colors"
+              className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--bg-hover)] text-[11px] transition-colors whitespace-nowrap"
               title="Toggle Single vs Two-Column Conference Layout"
             >
               {layout === 'two-column' ? <Columns2 className="w-3.5 h-3.5 text-[var(--accent)]" /> : <FileText className="w-3.5 h-3.5" />}
@@ -49,11 +49,11 @@ export function LatexPreview({
           )}
           <button
             onClick={() => setPaperWhite((v) => !v)}
-            className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--bg-hover)] text-[11px] transition-colors"
+            className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--bg-hover)] text-[11px] transition-colors whitespace-nowrap"
             title="Toggle White Paper Sheet vs Theme Surface"
           >
             <Sun className="w-3.5 h-3.5" />
-            <span>{paperWhite ? 'Paper' : 'Adaptive'}</span>
+            <span>{paperWhite ? 'Paper' : 'Dark'}</span>
           </button>
         </div>
       </div>
