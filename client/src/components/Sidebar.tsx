@@ -58,6 +58,8 @@ export function Sidebar({
 }: SidebarProps) {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const isMacDesktop = typeof window !== 'undefined' && window.reshubDesktop?.platform === 'darwin';
+  const isDesktop = typeof window !== 'undefined' && Boolean(window.reshubDesktop?.isElectron);
 
   const navItems: { id: WorkspaceSection; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'references', label: 'References', icon: <BookOpen className="w-4 h-4" />, badge: counts.references },
@@ -75,7 +77,11 @@ export function Sidebar({
   return (
     <aside className="no-print w-[244px] shrink-0 h-full flex flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] select-none">
       {/* Brand & Project Switcher */}
-      <div className="px-3.5 pt-3.5 pb-2.5 border-b border-[var(--border-subtle)]">
+      <div
+        className={`desktop-drag px-3.5 pb-2.5 border-b border-[var(--border-subtle)] ${
+          isMacDesktop ? 'pt-9' : 'pt-3.5'
+        }`}
+      >
         <div className="flex items-center justify-between px-1 mb-2.5">
           <div className="flex items-center gap-2">
             <span className="w-5 h-5 rounded-md bg-[var(--primary-btn)] text-[var(--primary-btn-text)] flex items-center justify-center text-xs font-semibold">
@@ -289,9 +295,19 @@ export function Sidebar({
 
       {/* Footer Utility Strip */}
       <div className="px-3 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between">
-        <span className="text-[11px] text-[var(--text-muted)]">
-          Local SQLite Vault
-        </span>
+        {isDesktop ? (
+          <button
+            onClick={() => window.reshubDesktop?.openDataFolder()}
+            className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            title="Reveal local SQLite & Vault files in Finder"
+          >
+            Local Vault ↗
+          </button>
+        ) : (
+          <span className="text-[11px] text-[var(--text-muted)]">
+            Local SQLite Vault
+          </span>
+        )}
         <button
           onClick={onToggleTheme}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"

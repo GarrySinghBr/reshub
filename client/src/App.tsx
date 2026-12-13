@@ -97,6 +97,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Native desktop menu bar bridge
+  useEffect(() => {
+    const bridge = window.reshubDesktop;
+    if (!bridge?.onMenuAction) return;
+    return bridge.onMenuAction((action) => {
+      if (action === 'new-project') setNewProjectModalOpen(true);
+      else if (action === 'export') setExportOpen(true);
+      else if (action === 'command-palette') setCommandOpen((o) => !o);
+      else if (action === 'toggle-zen') setZenMode((z) => !z);
+      else if (action === 'toggle-theme') setTheme((t) => (t === 'light' ? 'dark' : 'light'));
+    });
+  }, []);
+
   // Load projects on boot
   useEffect(() => {
     async function boot() {

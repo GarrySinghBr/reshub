@@ -64,6 +64,19 @@ body,
   font-family: var(--font-mono);
 }
 
+/* Native desktop window dragging */
+.desktop-drag {
+  -webkit-app-region: drag;
+}
+
+.desktop-no-drag,
+.desktop-drag button,
+.desktop-drag input,
+.desktop-drag select,
+.desktop-drag a {
+  -webkit-app-region: no-drag;
+}
+
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

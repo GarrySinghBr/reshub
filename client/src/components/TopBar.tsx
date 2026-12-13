@@ -63,8 +63,14 @@ export function TopBar({
     { id: 'latex', label: 'LaTeX', icon: <FileCode2 className="w-3.5 h-3.5" /> },
   ];
 
+  const isMacDesktop = typeof window !== 'undefined' && window.reshubDesktop?.platform === 'darwin';
+
   return (
-    <header className="no-print h-12 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-sm">
+    <header
+      className={`no-print desktop-drag h-12 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-sm ${
+        isMacDesktop && !sidebarOpen ? 'pl-20' : ''
+      }`}
+    >
       {/* Left: Sidebar toggle & Document Title */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
