@@ -18,6 +18,7 @@ import { NewProjectModal } from '@/components/NewProjectModal';
 import { ProseEditor, type ProseEditorHandle } from '@/components/ProseEditor';
 import { LatexEditor, type LatexEditorHandle } from '@/components/LatexEditor';
 import { VisualLatexEditor } from '@/components/VisualLatexEditor';
+import { ReferenceLibrary } from '@/components/ReferenceLibrary';
 import { convertProseHtmlToLatex } from '@/lib/proseToLatex';
 
 function countWords(text: string): number {
@@ -95,13 +96,22 @@ export default function App() {
     boot();
   }, []);
 
-  // Load documents when activeProjectId changes
+  // Load project documents & references when activeProjectId changes
+  const refreshReferences = useCallback(async (projectId: string) => {
+    const refs = await api.references.list(projectId);
+    setReferences(refs);
+  }, []);
+
   useEffect(() => {
     if (!activeProjectId) return;
     let cancelled = false;
     async function loadProjectData() {
-      const docs = await api.documents.list(activeProjectId!);
+      const [docs, refs] = await Promise.all([
+        api.documents.list(activeProjectId!),
+        api.references.list(activeProjectId!),
+      ]);
       if (cancelled) return;
+      setReferences(refs);
       if (docs.length === 0) {
         const tpl = DOCUMENT_TEMPLATES[2];
         const created = await api.documents.create({
@@ -194,6 +204,24 @@ export default function App() {
   function handleChangeMode(mode: EditorMode) {
     if (!activeDocument) return;
     scheduleDocumentPatch(activeDocument.id, { mode });
+  }
+
+  function handleInsertCitation(ref: Reference) {
+    if (!activeDocument) return;
+    setActiveSection('editor');
+    if (activeDocument.mode === 'prose') {
+      const firstLast = ref.authors[0]?.split(/\s+/).slice(-1)[0] || ref.citeKey;
+      const citationText = ` (${firstLast}${ref.authors.length > 1 ? ' et al.' : ''}, ${ref.year || 'n.d.'})`;
+      proseEditorRef.current?.insertText(citationText);
+    } else if (activeDocument.mode === 'latex' && latexEditorRef.current) {
+      latexEditorRef.current.insertAtCursor(`\\cite{${ref.citeKey}}`);
+    } else {
+      const updated = `${activeDocument.latexContent.trimEnd()} \\cite{${ref.citeKey}}\n`;
+      scheduleDocumentPatch(activeDocument.id, {
+        latexContent: updated,
+        wordCount: countWords(updated),
+      });
+    }
   }
 
   if (loading) {
@@ -323,6 +351,14 @@ export default function App() {
                   onChangeLayout={(layout) => scheduleDocumentPatch(activeDocument.id, { layout })}
                 />
               )
+            ) : activeSection === 'references' && activeProjectId ? (
+              <ReferenceLibrary
+                projectId={activeProjectId}
+                references={references}
+                onRefresh={() => refreshReferences(activeProjectId)}
+                onCiteReference={handleInsertCitation}
+                onExploreRelated={() => setActiveSection('discover')}
+              />
             ) : (
               <div className="h-full overflow-y-auto flex items-center justify-center p-8">
                 <div className="max-w-lg text-center space-y-2">
@@ -343,7 +379,7 @@ export default function App() {
               references={references}
               assets={assets}
               snapshots={snapshots}
-              onInsertCitation={() => {}}
+              onInsertCitation={handleInsertCitation}
               onInsertFigure={() => {}}
               onOpenPdf={() => {}}
               onUpdateDocument={(patch) => scheduleDocumentPatch(activeDocument.id, patch)}
