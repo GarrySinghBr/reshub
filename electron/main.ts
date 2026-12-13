@@ -197,6 +197,7 @@ ipcMain.handle('reshub:pick-folder', async () => {
   const result = await dialog.showOpenDialog(mainWindow ?? undefined as unknown as BrowserWindow, {
     title: 'Connect Research Folder',
     buttonLabel: 'Connect Folder',
+    defaultPath: app.getPath('home'),
     properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || result.filePaths.length === 0) return null;
