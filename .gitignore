@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+client/dist/
+server/dist/
+
+# Local research data & uploads
+data/
+
+# Environment & OS files
+.env
+.env.local
+.DS_Store
+*.log
